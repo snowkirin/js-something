@@ -1,0 +1,17 @@
+{
+  "name": "js-something",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Independent TypeScript topics in a pnpm workspace",
+  "packageManager": "pnpm@10.27.0",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10 <11"
+  },
+  "scripts": {
+    "build": "pnpm --recursive --if-present run build",
+    "test": "node --test test/*.test.mjs && pnpm --recursive --if-present run test",
+    "typecheck": "pnpm --recursive --if-present run typecheck",
+    "clean": "pnpm --recursive --if-present run clean"
+  }
+}
