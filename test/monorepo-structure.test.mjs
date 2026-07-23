@@ -32,7 +32,7 @@ test('루트 패키지가 도구 버전과 재귀 명령을 고정한다', async
 test('워크스페이스는 topics의 직접 하위 폴더만 검색한다', async () => {
   assert.equal(
     await readText('pnpm-workspace.yaml'),
-    "packages:\n  - 'topics/*'\n",
+    "packages:\n  - 'topics/*'\n\nignoredBuiltDependencies:\n  - esbuild\n",
   );
 });
 

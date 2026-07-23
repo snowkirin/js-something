@@ -26,6 +26,7 @@
 - 테스트: Node.js 내장 `node:test`
 - 개발 실행: `tsx`
 - 컴파일: `tsc`
+- Node.js 타입 선언: 최소 런타임과 일치하는 `@types/node` 22.x
 
 루트 `package.json`은 `packageManager`와 `engines`로 도구 기준을 명시한다. 각 주제는 실행에 필요한 `typescript`, `tsx`, `@types/node`를 자체 `devDependencies`에 선언한다.
 
@@ -48,7 +49,7 @@ js-something/
             └── index.test.ts
 ```
 
-`pnpm-workspace.yaml`은 `topics/*`만 워크스페이스 패키지로 인식한다. 각 주제의 패키지 이름은 `@js-something/<주제명>` 형식을 사용하고 외부 배포를 방지하기 위해 `private: true`를 설정한다.
+`pnpm-workspace.yaml`은 `topics/*`만 워크스페이스 패키지로 인식한다. `tsx`의 전이 의존성인 `esbuild`는 설치 스크립트 없이도 샘플 실행이 검증되므로 `ignoredBuiltDependencies`에 명시해 실행 권한을 부여하지 않고 반복 경고를 방지한다. 각 주제의 패키지 이름은 `@js-something/<주제명>` 형식을 사용하고 외부 배포를 방지하기 위해 `private: true`를 설정한다.
 
 ## 책임과 경계
 

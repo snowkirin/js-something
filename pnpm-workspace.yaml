@@ -1,2 +1,5 @@
 packages:
   - 'topics/*'
+
+ignoredBuiltDependencies:
+  - esbuild

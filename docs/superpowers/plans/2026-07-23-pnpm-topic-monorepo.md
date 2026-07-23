@@ -17,6 +17,8 @@
 - 각 주제는 자체 의존성과 설정을 소유하고 서로 의존하지 않는다.
 - 공통 설정 패키지와 Turborepo를 추가하지 않는다.
 - 새 의존성은 샘플 실행에 필요한 `typescript`, `tsx`, `@types/node`로 제한한다.
+- `@types/node`는 최소 런타임과 일치하는 22.x를 사용한다.
+- `esbuild` 설치 스크립트는 실행하지 않고 `ignoredBuiltDependencies`로 의도를 명시한다.
 - 모든 커밋은 Lore Commit Protocol 형식을 사용한다.
 
 ---
@@ -91,7 +93,7 @@ test('루트 패키지가 도구 버전과 재귀 명령을 고정한다', async
 test('워크스페이스는 topics의 직접 하위 폴더만 검색한다', async () => {
   assert.equal(
     await readText('pnpm-workspace.yaml'),
-    "packages:\n  - 'topics/*'\n",
+    "packages:\n  - 'topics/*'\n\nignoredBuiltDependencies:\n  - esbuild\n",
   );
 });
 
@@ -144,6 +146,9 @@ Expected: FAIL. 첫 테스트가 `package.json`을 찾지 못해 `ENOENT`를 출
 ```yaml
 packages:
   - 'topics/*'
+
+ignoredBuiltDependencies:
+  - esbuild
 ```
 
 `.npmrc`:
@@ -274,7 +279,7 @@ test('전달한 이름으로 인사한다', () => {
 샘플 패키지에 필요한 도구를 정확 버전으로 추가하고 잠금 파일을 생성한다.
 
 ```bash
-pnpm --filter @js-something/hello-typescript add --save-dev --save-exact typescript tsx @types/node
+pnpm --filter @js-something/hello-typescript add --save-dev --save-exact typescript tsx @types/node@22
 ```
 
 - [ ] **Step 2: 테스트가 누락된 구현 때문에 실패하는지 확인**
@@ -388,7 +393,7 @@ test('루트 패키지가 도구 버전과 재귀 명령을 고정한다', async
 test('워크스페이스는 topics의 직접 하위 폴더만 검색한다', async () => {
   assert.equal(
     await readText('pnpm-workspace.yaml'),
-    "packages:\n  - 'topics/*'\n",
+    "packages:\n  - 'topics/*'\n\nignoredBuiltDependencies:\n  - esbuild\n",
   );
 });
 
