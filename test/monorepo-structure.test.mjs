@@ -44,3 +44,18 @@ test('생성물과 로컬 전용 파일을 Git에서 제외한다', async () => 
     assert.ok(ignoredPatterns.includes(pattern), `missing ignore pattern: ${pattern}`);
   }
 });
+
+test('README가 설치와 주제 실행 및 추가 방법을 설명한다', async () => {
+  const readme = await readText('README.md');
+
+  for (const requiredText of [
+    'pnpm install',
+    'pnpm typecheck',
+    'pnpm test',
+    'pnpm build',
+    'pnpm --filter @js-something/hello-typescript dev',
+    'topics/<kebab-case-name>',
+  ]) {
+    assert.ok(readme.includes(requiredText), `README is missing: ${requiredText}`);
+  }
+});

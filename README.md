@@ -1,0 +1,54 @@
+# js-something
+
+서로 독립적으로 실행되는 TypeScript 주제를 모은 pnpm 모노레포입니다. 각 주제는 `topics/` 아래에서 자체 의존성, 설정, 소스, 테스트를 관리합니다.
+
+## 요구 사항
+
+- Node.js 22 이상
+- pnpm 10.x
+
+## 설치
+
+```bash
+pnpm install
+```
+
+## 전체 워크스페이스 명령
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm clean
+```
+
+각 명령은 해당 스크립트를 제공하는 모든 주제에서 실행됩니다.
+
+## 특정 주제 실행
+
+샘플 주제를 개발 모드로 실행합니다.
+
+```bash
+pnpm --filter @js-something/hello-typescript dev
+```
+
+빌드 결과를 실행하려면 다음 명령을 사용합니다.
+
+```bash
+pnpm --filter @js-something/hello-typescript build
+pnpm --filter @js-something/hello-typescript start
+```
+
+## 새 주제 추가
+
+1. `topics/<kebab-case-name>` 폴더를 만듭니다.
+2. 패키지 이름을 `@js-something/<kebab-case-name>`으로 지정합니다.
+3. 폴더 안에 독립된 `package.json`, `tsconfig.json`, `src/`, `test/`를 둡니다.
+4. 필요에 따라 `dev`, `build`, `start`, `test`, `typecheck`, `clean` 스크립트를 제공합니다.
+5. 해당 주제의 의존성은 그 주제의 `package.json`에 직접 선언합니다.
+
+루트 설정이나 다른 주제에 의존하지 않으면 새 폴더는 `pnpm-workspace.yaml`의 `topics/*` 규칙에 의해 자동으로 포함됩니다.
+
+## 현재 주제
+
+- [`hello-typescript`](topics/hello-typescript): TypeScript 함수, 직접 실행, 테스트, 빌드의 최소 예제
