@@ -1,6 +1,6 @@
 {
   "Home": {
-    "title": "Runtime translations without Redis",
-    "description": "Edit the Google Sheet, validate the generated catalogs in GitHub Actions, and reload this Node.js process through a signed webhook."
+    "title": "Hello",
+    "description": "Edit the sheet"
   }
 }
