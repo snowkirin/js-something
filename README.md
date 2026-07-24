@@ -52,3 +52,13 @@ pnpm --filter @js-something/hello-typescript start
 ## 현재 주제
 
 - [`hello-typescript`](topics/hello-typescript): TypeScript 함수, 직접 실행, 테스트, 빌드의 최소 예제
+- [`i18n-runtime-sync`](topics/i18n-runtime-sync): Google Sheet에서 검증된 번역을 GitHub와 단일 Next.js Node 런타임에 반영하는 예제
+
+`i18n-runtime-sync` 주제를 실행하려면 저장소 루트에서 다음 명령을 사용합니다.
+
+```bash
+pnpm --filter @js-something/i18n-runtime-sync test
+pnpm --filter @js-something/i18n-runtime-sync dev
+```
+
+운영 연동과 Docker 배포 방법은 해당 주제의 [README](topics/i18n-runtime-sync/README.md)를 참고합니다.

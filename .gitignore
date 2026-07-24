@@ -10,3 +10,6 @@ coverage/
 .vscode/
 .omx/
 .omc/
+.next/
+*.tsbuildinfo
+**/messages/*.tmp

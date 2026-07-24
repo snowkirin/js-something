@@ -1,0 +1,6 @@
+{
+  "Home": {
+    "title": "Redis 없는 런타임 번역",
+    "description": "Google Sheet를 편집하면 GitHub Actions가 번역을 검증하고, 서명된 webhook이 이 Node.js 프로세스의 메시지를 갱신합니다."
+  }
+}

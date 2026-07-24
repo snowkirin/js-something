@@ -13,5 +13,11 @@
     "test": "node --test test/*.test.mjs && pnpm --recursive --if-present run test",
     "typecheck": "pnpm --recursive --if-present run typecheck",
     "clean": "pnpm --recursive --if-present run clean"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "8.5.22",
+      "sharp": "0.35.3"
+    }
   }
 }
