@@ -147,6 +147,8 @@ docker run --rm \
 
 The server installs bundled catalogs first and then fetches `I18N_GITHUB_REF` when runtime mode is enabled. A GitHub startup failure is logged without preventing the server from starting.
 
+Google Sheets와 GitHub에 접근할 수 없는 환경에서는 runtime 설정을 그대로 적용하지 않습니다. [`air-gapped-build.md`](air-gapped-build.md)에 따라 외부 구간에서 검증된 `messages/*.json`을 반입하고, `I18N_RUNTIME_ENABLED=false`와 미설정된 `I18N_GITHUB_*` 환경으로 빌드·실행합니다.
+
 ## 9. Verify the full flow
 
 1. Edit a value in the `translations` tab.

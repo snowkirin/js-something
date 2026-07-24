@@ -38,6 +38,7 @@ Google Sheet나 GitHub의 JSON 파일이 바뀌었다고 실행 중인 Next.js �
 | 여러 Kubernetes replica | 추가 설계 필요 | 모든 replica에 fan-out하거나 공유 저장소가 필요함 |
 | Vercel 같은 serverless/edge 함수 | 부적합 | 프로세스 메모리의 수명과 인스턴스 일관성을 보장할 수 없음 |
 | 정적 export | 부적합 | reload endpoint와 서버 메모리가 없음 |
+| 폐쇄망의 단일 Node/Docker 배포 | bundled 모드로 적합 | 검증된 `messages/*.json`을 빌드에 포함하고 runtime reload를 비활성화함 |
 
 단일 프로세스라면 Redis는 필요하지 않습니다. 여러 프로세스나 여러 replica로 확장할 때 Redis pub/sub, 외부 KV, 각 replica fan-out, 짧은 주기의 pull 같은 조정 방식을 추가합니다.
 
@@ -327,6 +328,12 @@ docker run --rm -p 3000:3000 --env-file .env.local next-intl-runtime-sync
 ```
 
 Docker는 실시간 번역 기능의 필수 조건이 아닙니다. 동일한 빌드 결과와 Node 버전을 배포 환경마다 재현하고 싶을 때 사용하는 packaging 수단입니다.
+
+### 폐쇄망과 빌드 타임 catalog
+
+폐쇄망에서는 `I18N_RUNTIME_ENABLED=false`로 설정하고 검증된 `messages/*.json`을 빌드에 포함합니다. `build` script는 `i18n:sync`를 자동 실행하지 않으므로, 외부 접근이 허용된 구간에서 catalog를 먼저 동기화한 뒤 승인된 commit 또는 source bundle을 반입해야 합니다. 번역 변경은 실행 중 reload가 아니라 새 빌드와 배포로 반영됩니다.
+
+현재 구현의 구체적인 반입 순서, webhook 비활성화 조건, Docker/npm dependency의 오프라인 준비 방법은 [`air-gapped-build.md`](air-gapped-build.md)를 따릅니다.
 
 ## 8. GitHub push webhook 생성
 
