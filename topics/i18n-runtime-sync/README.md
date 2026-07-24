@@ -62,7 +62,7 @@ Runtime reload를 사용하지 않으면 `messages/*.json`만 사용합니다.
 I18N_RUNTIME_ENABLED=false
 ```
 
-전체 자동화를 사용하려면 [`docs/setup.md`](docs/setup.md)의 순서를 따릅니다.
+이 저장소에서 전체 자동화를 사용하려면 [`docs/setup.md`](docs/setup.md)의 순서를 따릅니다. 다른 Next.js 프로젝트로 이 구조를 옮기려면 먼저 [`docs/adoption-guide.md`](docs/adoption-guide.md)를 읽습니다.
 
 ## Commands
 
@@ -85,6 +85,7 @@ docker build --file topics/i18n-runtime-sync/Dockerfile --tag next-intl-runtime-
 
 ## Documentation
 
+- [Portable adoption guide for other Next.js projects](docs/adoption-guide.md)
 - [End-to-end setup](docs/setup.md)
 - [Google Apps Script](docs/google-apps-script.md)
 - [Runtime reload and GitHub webhook](docs/runtime-reload.md)

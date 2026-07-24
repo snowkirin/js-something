@@ -61,4 +61,4 @@ pnpm --filter @js-something/i18n-runtime-sync test
 pnpm --filter @js-something/i18n-runtime-sync dev
 ```
 
-운영 연동과 Docker 배포 방법은 해당 주제의 [README](topics/i18n-runtime-sync/README.md)를 참고합니다.
+운영 연동과 Docker 배포 방법은 해당 주제의 [README](topics/i18n-runtime-sync/README.md)를 참고합니다. 다른 Next.js/next-intl 프로젝트로 구조를 옮길 때는 [범용 적용 가이드](topics/i18n-runtime-sync/docs/adoption-guide.md)를 사용합니다.
