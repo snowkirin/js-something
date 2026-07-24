@@ -2,6 +2,7 @@ import {hasLocale} from 'next-intl';
 import {getRequestConfig} from 'next-intl/server';
 
 import {routing} from './routing';
+import {getCatalog, initializeCatalogs} from './runtime/catalog-store';
 
 export default getRequestConfig(async ({requestLocale}) => {
   const requestedLocale = await requestLocale;
@@ -9,8 +10,10 @@ export default getRequestConfig(async ({requestLocale}) => {
     ? requestedLocale
     : routing.defaultLocale;
 
+  await initializeCatalogs();
+
   return {
     locale,
-    messages: (await import(`../../messages/${locale}.json`)).default
+    messages: getCatalog(locale)
   };
 });
