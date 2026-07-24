@@ -1,6 +1,10 @@
 import {describe, expect, it} from 'vitest';
 
-import {serializeCatalog, validateCatalogMap} from './catalog';
+import {
+  serializeCatalog,
+  validateCatalogMap,
+  validateCatalogSchema
+} from './catalog';
 
 const validCatalogs = {
   en: {
@@ -61,5 +65,43 @@ describe('serializeCatalog', () => {
     expect(serializeCatalog({Home: {title: 'Hello'}})).toBe(
       '{\n  "Home": {\n    "title": "Hello"\n  }\n}\n'
     );
+  });
+});
+
+describe('validateCatalogSchema', () => {
+  it('accepts translation changes when the application key set is unchanged', () => {
+    expect(() =>
+      validateCatalogSchema(
+        {
+          en: {Home: {title: 'Updated', items: '{count} updated items'}},
+          ko: {Home: {title: '변경됨', items: '{count}개 변경 항목'}}
+        },
+        validCatalogs
+      )
+    ).not.toThrow();
+  });
+
+  it('rejects generated catalogs that omit an application message key', () => {
+    expect(() =>
+      validateCatalogSchema(
+        {
+          en: {Home: {title: 'Hello'}},
+          ko: {Home: {title: '안녕하세요'}}
+        },
+        validCatalogs
+      )
+    ).toThrow('Generated catalogs are missing required key "Home.items"');
+  });
+
+  it('rejects generated catalogs that add an unreviewed message key', () => {
+    expect(() =>
+      validateCatalogSchema(
+        {
+          en: {...validCatalogs.en, Extra: {title: 'Extra'}},
+          ko: {...validCatalogs.ko, Extra: {title: '추가'}}
+        },
+        validCatalogs
+      )
+    ).toThrow('Generated catalogs contain unexpected key "Extra.title"');
   });
 });

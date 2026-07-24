@@ -37,7 +37,7 @@ Confirm:
 
 ### Catalog validation
 
-The error identifies a row, locale, or message key. Correct the sheet rather than editing generated JSON manually. The active runtime catalog remains unchanged because no commit is created.
+The error identifies a row, locale, or message key. Missing or unexpected application keys are rejected against the committed catalog schema. Correct the sheet rather than editing generated JSON manually. The active runtime catalog remains unchanged because no commit is created.
 
 ### Push rejected
 

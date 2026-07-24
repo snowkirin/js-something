@@ -93,6 +93,35 @@ export function validateCatalogMap(value: unknown): asserts value is CatalogMap 
   }
 }
 
+export function validateCatalogSchema(
+  value: unknown,
+  reference: unknown
+): asserts value is CatalogMap {
+  validateCatalogMap(value);
+  validateCatalogMap(reference);
+
+  const generatedKeys = flattenCatalog(
+    value[defaultLocale],
+    defaultLocale
+  );
+  const requiredKeys = flattenCatalog(
+    reference[defaultLocale],
+    defaultLocale
+  );
+
+  for (const key of requiredKeys.keys()) {
+    if (!generatedKeys.has(key)) {
+      throw new Error(`Generated catalogs are missing required key "${key}"`);
+    }
+  }
+
+  for (const key of generatedKeys.keys()) {
+    if (!requiredKeys.has(key)) {
+      throw new Error(`Generated catalogs contain unexpected key "${key}"`);
+    }
+  }
+}
+
 export function serializeCatalog(catalog: Catalog): string {
   return `${JSON.stringify(catalog, null, 2)}\n`;
 }
