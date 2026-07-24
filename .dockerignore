@@ -1,0 +1,10 @@
+.git
+.github
+.next
+.omx
+coverage
+docs
+node_modules
+npm-debug.log
+.env
+.env.local
