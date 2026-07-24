@@ -7,6 +7,27 @@ import {defaultLocale, locales, type AppLocale} from './config';
 
 const unsafeSegments = new Set(['__proto__', 'constructor', 'prototype']);
 
+function validateHeaders(headers: string[]): void {
+  const allowedHeaders = new Set(['key', 'description', ...locales]);
+  const seenHeaders = new Set<string>();
+
+  for (const [index, header] of headers.entries()) {
+    if (seenHeaders.has(header)) {
+      throw new Error(
+        `Duplicate sheet column "${header}" at column ${index + 1}`
+      );
+    }
+
+    if (!allowedHeaders.has(header)) {
+      throw new Error(
+        `Unexpected sheet column "${header}" at column ${index + 1}`
+      );
+    }
+
+    seenHeaders.add(header);
+  }
+}
+
 function findRequiredColumn(headers: string[], column: string): number {
   const index = headers.indexOf(column);
 
@@ -80,6 +101,7 @@ export function convertSheetValues(values: string[][]): CatalogMap {
   }
 
   const headers = values[0].map((header) => String(header).trim());
+  validateHeaders(headers);
   const keyColumn = findRequiredColumn(headers, 'key');
   const localeColumns = new Map<AppLocale, number>();
 

@@ -64,6 +64,24 @@ describe('convertSheetValues', () => {
     ).toThrow('Missing locale column "ko"');
   });
 
+  it('rejects unknown locale columns', () => {
+    expect(() =>
+      convertSheetValues([
+        ['key', 'description', 'en', 'ko', 'fr'],
+        ['Home.title', '', 'Hello', '안녕하세요', 'Bonjour']
+      ])
+    ).toThrow('Unexpected sheet column "fr" at column 5');
+  });
+
+  it('rejects duplicate header columns', () => {
+    expect(() =>
+      convertSheetValues([
+        ['key', 'description', 'en', 'ko', 'en'],
+        ['Home.title', '', 'Hello', '안녕하세요', 'Duplicate']
+      ])
+    ).toThrow('Duplicate sheet column "en" at column 5');
+  });
+
   it('rejects unsafe object path segments', () => {
     expect(() =>
       convertSheetValues([

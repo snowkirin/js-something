@@ -41,6 +41,8 @@ Open **Project Settings → Script Properties** and add:
 
 Do not put `GITHUB_TOKEN` in source code or a Sheet cell. Anyone allowed to edit the standalone Apps Script project can execute code under its trigger identity, so keep the project access list restricted.
 
+`GITHUB_REF` selects the branch that the workflow checks out and updates. It must match the Node server's `I18N_GITHUB_REF`; otherwise the runtime webhook intentionally ignores the resulting push. The workflow file must still exist on the repository default branch because GitHub resolves `workflow_dispatch` there.
+
 ## Authorize and install
 
 Run functions from the editor in this order:

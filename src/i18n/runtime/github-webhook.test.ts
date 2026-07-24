@@ -40,11 +40,13 @@ describe('verifyGitHubSignature', () => {
 
 describe('parseGitHubPushPayload', () => {
   it('returns the pushed commit and Git ref', () => {
+    const commitSha = 'a'.repeat(40);
+
     expect(
       parseGitHubPushPayload(
-        JSON.stringify({after: 'abc123', ref: 'refs/heads/main'})
+        JSON.stringify({after: commitSha, ref: 'refs/heads/main'})
       )
-    ).toEqual({after: 'abc123', ref: 'refs/heads/main'});
+    ).toEqual({after: commitSha, ref: 'refs/heads/main'});
   });
 
   it('rejects malformed JSON and missing commit metadata', () => {
@@ -54,5 +56,18 @@ describe('parseGitHubPushPayload', () => {
     expect(() => parseGitHubPushPayload(JSON.stringify({after: ''}))).toThrow(
       'GitHub push payload must include non-empty "after" and "ref" values'
     );
+  });
+
+  it('rejects branch names and deleted-branch sentinels as commit SHAs', () => {
+    expect(() =>
+      parseGitHubPushPayload(
+        JSON.stringify({after: 'main', ref: 'refs/heads/main'})
+      )
+    ).toThrow('GitHub push payload "after" must be a full commit SHA');
+    expect(() =>
+      parseGitHubPushPayload(
+        JSON.stringify({after: '0'.repeat(40), ref: 'refs/heads/main'})
+      )
+    ).toThrow('GitHub push payload cannot reload a deleted branch');
   });
 });

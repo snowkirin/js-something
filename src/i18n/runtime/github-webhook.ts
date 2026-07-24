@@ -44,5 +44,13 @@ export function parseGitHubPushPayload(body: string): GitHubPushPayload {
     );
   }
 
+  if (!/^[a-f0-9]{40}$/i.test(value.after)) {
+    throw new Error('GitHub push payload "after" must be a full commit SHA');
+  }
+
+  if (/^0{40}$/.test(value.after)) {
+    throw new Error('GitHub push payload cannot reload a deleted branch');
+  }
+
   return {after: value.after, ref: value.ref};
 }

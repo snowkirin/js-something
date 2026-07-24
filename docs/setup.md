@@ -85,7 +85,7 @@ permissions:
 - Apps Script `workflow_dispatch`
 - a 15-minute reconciliation schedule
 
-It exits without a commit when the generated JSON is unchanged. The default workflow commits directly to the default branch; repositories with branch protection should grant a dedicated GitHub App bypass or change the workflow to open an approved pull request.
+It exits without a commit when the generated JSON is unchanged. The workflow checks out and commits to the branch selected by the dispatch or schedule event. Keep the Apps Script `GITHUB_REF` and the server's `I18N_GITHUB_REF` identical. The workflow file itself must exist on the repository default branch for GitHub's dispatch API to find it. Repositories with branch protection should grant a dedicated GitHub App bypass or change the workflow to open an approved pull request.
 
 ## 5. Configure Apps Script
 
