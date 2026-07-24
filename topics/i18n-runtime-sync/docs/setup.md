@@ -40,6 +40,7 @@ Rules enforced by `pnpm --filter @js-something/i18n-runtime-sync i18n:sync`:
 - A namespace cannot also be a message. `Home` and `Home.title` conflict.
 - `__proto__`, `constructor`, and `prototype` path segments are rejected.
 - Every generated string must have valid ICU message syntax.
+- Sheet keys must exactly match the committed `messages/*.json` schema. Adding or removing an application key requires a code-reviewed catalog change first.
 
 ## 3. Create the Google service account
 

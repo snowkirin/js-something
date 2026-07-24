@@ -3,13 +3,24 @@ import path from 'node:path';
 
 import {GoogleAuth} from 'google-auth-library';
 
-import {serializeCatalog} from '../src/i18n/catalog';
+import bundledEnglish from '../messages/en.json';
+import bundledKorean from '../messages/ko.json';
+import {
+  type CatalogMap,
+  serializeCatalog,
+  validateCatalogSchema
+} from '../src/i18n/catalog';
 import {locales} from '../src/i18n/config';
 import {
   buildSheetValuesUrl,
   parseSheetValuesResponse
 } from '../src/i18n/google-sheets';
 import {convertSheetValues} from '../src/i18n/sheet-values';
+
+const committedCatalogs: CatalogMap = {
+  en: bundledEnglish,
+  ko: bundledKorean
+};
 
 function requiredEnvironment(name: string): string {
   const value = process.env[name];
@@ -55,6 +66,7 @@ async function fetchSheetValues(): Promise<string[][]> {
 
 async function writeCatalogs(): Promise<void> {
   const catalogs = convertSheetValues(await fetchSheetValues());
+  validateCatalogSchema(catalogs, committedCatalogs);
   const messagesDirectory = path.resolve(process.cwd(), 'messages');
   await mkdir(messagesDirectory, {recursive: true});
 

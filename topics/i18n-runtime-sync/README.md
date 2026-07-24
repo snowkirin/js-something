@@ -29,7 +29,7 @@ GitHub은 번역 이력과 복구를 위한 durable source이고, Node 프로세
 - Next.js 16 App Router, React 19, `next-intl` 4
 - 영어/한국어 locale routing
 - Google Sheet 행을 nested JSON으로 변환하는 Node 스크립트
-- locale key 일치, 중복 key, namespace 충돌, prototype pollution, ICU 문법 검증
+- 코드로 승인된 key schema, locale key 일치, 중복 key, namespace 충돌, prototype pollution, ICU 문법 검증
 - last-known-good를 보존하는 원자적 runtime catalog store
 - GitHub Contents API exact-SHA loader
 - HMAC-SHA256 GitHub webhook endpoint
