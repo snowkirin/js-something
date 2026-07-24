@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light dark;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #0b1020;
+  color: #f7f8fc;
+}
+
+main {
+  width: min(720px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 20vh 0 80px;
+}
+
+h1 {
+  margin: 12px 0;
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  line-height: 1;
+}
+
+p {
+  max-width: 56ch;
+  color: #c7cee8;
+  font-size: 1.1rem;
+  line-height: 1.7;
+}
+
+.eyebrow {
+  color: #8da2fb;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
