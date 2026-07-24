@@ -3,6 +3,8 @@
 This guide configures the complete flow for one Node.js or Docker deployment.
 Run all shell commands from the monorepo root unless stated otherwise.
 
+이 문서는 현재 모노레포의 경로와 package 이름을 그대로 사용하는 실행 가이드입니다. 다른 Next.js 저장소에 구조를 옮기는 경우에는 먼저 [`adoption-guide.md`](adoption-guide.md)의 파일 매핑과 단일 저장소/모노레포 차이를 확인합니다.
+
 ## 1. Prepare the repository
 
 ```bash
