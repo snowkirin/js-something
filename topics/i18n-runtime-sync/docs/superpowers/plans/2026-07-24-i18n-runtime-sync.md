@@ -1,5 +1,9 @@
 # Runtime i18n Sync Implementation Plan
 
+> Historical note: this plan records the original standalone npm implementation.
+> The completed starter now lives at `topics/i18n-runtime-sync` in the pnpm
+> workspace. Use the topic README and operational guides for current commands.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a tested Next.js/next-intl starter that turns Google Sheet edits into committed catalogs and hot-reloads those catalogs in one running Node.js process.
@@ -278,4 +282,3 @@ Explain that reverting a catalog commit reloads that commit and that bundled cat
 Run: `npm test && npm run lint && npm run typecheck && npm run i18n:validate && npm run build`
 
 Expected: every command exits `0` with no test failures, lint errors, type errors, catalog errors, or build errors.
-

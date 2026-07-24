@@ -1,87 +1,64 @@
-# Next.js Runtime i18n Sync Starter
+# js-something
 
-Google Sheet에서 관리하는 번역을 GitHub에 JSON으로 기록하고, 단일 Next.js Node 서버가 Redis나 재배포 없이 새 catalog를 reload하는 보일러플레이트입니다.
+서로 독립적으로 실행되는 TypeScript 주제를 모은 pnpm 모노레포입니다. 각 주제는 `topics/` 아래에서 자체 의존성, 설정, 소스, 테스트를 관리합니다.
 
-## Data flow
-
-```text
-Google Sheet edit
-  -> standalone Google Apps Script
-  -> GitHub Actions workflow_dispatch
-  -> Google Sheets API
-  -> messages/en.json + messages/ko.json
-  -> validated bot commit
-  -> signed GitHub push webhook
-  -> POST /api/internal/i18n/reload
-  -> exact commit loaded from GitHub Contents API
-  -> atomic in-memory catalog swap
-  -> Next.js route revalidation
-```
-
-GitHub은 번역 이력과 복구를 위한 durable source이고, Node 프로세스 메모리는 사용자 요청에서 읽는 hot copy입니다. GitHub API를 사용자 요청마다 호출하지 않습니다.
-
-## Included
-
-- Next.js 16 App Router, React 19, `next-intl` 4
-- 영어/한국어 locale routing
-- Google Sheet 행을 nested JSON으로 변환하는 Node 스크립트
-- locale key 일치, 중복 key, namespace 충돌, prototype pollution, ICU 문법 검증
-- last-known-good를 보존하는 원자적 runtime catalog store
-- GitHub Contents API exact-SHA loader
-- HMAC-SHA256 GitHub webhook endpoint
-- standalone Google Apps Script와 installable edit trigger
-- catalog sync 및 CI GitHub Actions workflows
-- standalone Next.js Docker image
-- Vitest 단위 테스트와 운영 문서
-
-## Quick start
-
-Requirements:
+## 요구 사항
 
 - Node.js 22 이상
-- npm 10.9.8
+- pnpm 10.x
+
+## 설치
 
 ```bash
-npm ci
-cp .env.example .env.local
-npm test
-npm run dev
+pnpm install
 ```
 
-Open `http://localhost:3000`. `next-intl` proxy가 기본 locale 경로로 redirect합니다.
+## 전체 워크스페이스 명령
 
-Runtime reload를 사용하지 않으면 `messages/*.json`만 사용합니다.
-
-```env
-I18N_RUNTIME_ENABLED=false
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm clean
 ```
 
-전체 자동화를 사용하려면 [`docs/setup.md`](docs/setup.md)의 순서를 따릅니다.
+각 명령은 해당 스크립트를 제공하는 모든 주제에서 실행됩니다.
 
-## Commands
+## 특정 주제 실행
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Local Next.js development server |
-| `npm run build` | Production standalone build |
-| `npm run start` | Start the built Next.js server |
-| `npm test` | Run unit tests |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Run TypeScript without emitting files |
-| `npm run i18n:sync` | Read the Google Sheet and replace `messages/*.json` |
-| `npm run i18n:validate` | Validate committed locale catalogs |
+샘플 주제를 개발 모드로 실행합니다.
 
-## Documentation
+```bash
+pnpm --filter @js-something/hello-typescript dev
+```
 
-- [End-to-end setup](docs/setup.md)
-- [Google Apps Script](docs/google-apps-script.md)
-- [Runtime reload and GitHub webhook](docs/runtime-reload.md)
-- [Operations, rollback, and troubleshooting](docs/operations.md)
-- [Approved architecture](docs/superpowers/specs/2026-07-24-i18n-runtime-sync-design.md)
-- [Implementation plan](docs/superpowers/plans/2026-07-24-i18n-runtime-sync.md)
+빌드 결과를 실행하려면 다음 명령을 사용합니다.
 
-## Scope
+```bash
+pnpm --filter @js-something/hello-typescript build
+pnpm --filter @js-something/hello-typescript start
+```
 
-This starter intentionally targets **one Node.js process**. Multiple replicas can each hold a different in-memory catalog if a webhook delivery fails. Before horizontal scaling, replace the in-memory store with a coordinated shared store or guarantee fan-out and reconciliation for every process.
+## 새 주제 추가
 
-An already rendered browser screen does not live-update. New navigation, refresh, or a newly revalidated request uses the latest catalog.
+1. `topics/<kebab-case-name>` 폴더를 만듭니다.
+2. 패키지 이름을 `@js-something/<kebab-case-name>`으로 지정합니다.
+3. 폴더 안에 독립된 `package.json`, `tsconfig.json`, `src/`, `test/`를 둡니다.
+4. 필요에 따라 `dev`, `build`, `start`, `test`, `typecheck`, `clean` 스크립트를 제공합니다.
+5. 해당 주제의 의존성은 그 주제의 `package.json`에 직접 선언합니다.
+
+루트 설정이나 다른 주제에 의존하지 않으면 새 폴더는 `pnpm-workspace.yaml`의 `topics/*` 규칙에 의해 자동으로 포함됩니다.
+
+## 현재 주제
+
+- [`hello-typescript`](topics/hello-typescript): TypeScript 함수, 직접 실행, 테스트, 빌드의 최소 예제
+- [`i18n-runtime-sync`](topics/i18n-runtime-sync): Google Sheet에서 검증된 번역을 GitHub와 단일 Next.js Node 런타임에 반영하는 예제
+
+`i18n-runtime-sync` 주제를 실행하려면 저장소 루트에서 다음 명령을 사용합니다.
+
+```bash
+pnpm --filter @js-something/i18n-runtime-sync test
+pnpm --filter @js-something/i18n-runtime-sync dev
+```
+
+운영 연동과 Docker 배포 방법은 해당 주제의 [README](topics/i18n-runtime-sync/README.md)를 참고합니다.

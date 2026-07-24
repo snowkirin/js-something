@@ -4,6 +4,8 @@ import {
 } from '../catalog';
 import {locales, type AppLocale} from '../config';
 
+const catalogDirectory = 'topics/i18n-runtime-sync/messages';
+
 export type GitHubCatalogSourceConfig = {
   owner: string;
   repo: string;
@@ -22,7 +24,7 @@ function catalogUrl(
 ): string {
   return (
     `https://api.github.com/repos/${encodeURIComponent(config.owner)}/` +
-    `${encodeURIComponent(config.repo)}/contents/messages/${locale}.json` +
+    `${encodeURIComponent(config.repo)}/contents/${catalogDirectory}/${locale}.json` +
     `?ref=${encodeURIComponent(ref)}`
   );
 }

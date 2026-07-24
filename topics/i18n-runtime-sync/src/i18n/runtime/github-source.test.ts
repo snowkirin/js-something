@@ -33,7 +33,7 @@ describe('loadCatalogsFromGitHub', () => {
     });
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(fetcher.mock.calls[0]?.[0]).toBe(
-      'https://api.github.com/repos/example-org/example-app/contents/messages/en.json?ref=feature%2Ftranslation%201'
+      'https://api.github.com/repos/example-org/example-app/contents/topics/i18n-runtime-sync/messages/en.json?ref=feature%2Ftranslation%201'
     );
     expect(fetcher.mock.calls[0]?.[1]).toMatchObject({
       headers: {

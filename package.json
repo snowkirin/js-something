@@ -1,43 +1,23 @@
 {
-  "name": "next-intl-runtime-sync-starter",
-  "version": "0.1.0",
+  "name": "js-something",
+  "version": "0.0.0",
   "private": true,
-  "type": "module",
-  "packageManager": "npm@10.9.8",
+  "description": "Independent TypeScript topics in a pnpm workspace",
+  "packageManager": "pnpm@10.27.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "pnpm": ">=10 <11"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "i18n:sync": "tsx scripts/sync-i18n.ts",
-    "i18n:validate": "tsx scripts/validate-i18n.ts"
+    "build": "pnpm --recursive --if-present run build",
+    "test": "node --test test/*.test.mjs && pnpm --recursive --if-present run test",
+    "typecheck": "pnpm --recursive --if-present run typecheck",
+    "clean": "pnpm --recursive --if-present run clean"
   },
-  "dependencies": {
-    "@formatjs/icu-messageformat-parser": "3.5.15",
-    "google-auth-library": "10.9.1",
-    "next": "16.2.11",
-    "next-intl": "4.13.4",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
-  },
-  "devDependencies": {
-    "@types/node": "22.20.1",
-    "@types/react": "19.2.17",
-    "@types/react-dom": "19.2.3",
-    "eslint": "9.39.5",
-    "eslint-config-next": "16.2.11",
-    "tsx": "4.23.1",
-    "typescript": "5.9.3",
-    "vitest": "4.1.10"
-  },
-  "overrides": {
-    "postcss": "8.5.22",
-    "sharp": "0.35.3"
+  "pnpm": {
+    "overrides": {
+      "postcss": "8.5.22",
+      "sharp": "0.35.3"
+    }
   }
 }

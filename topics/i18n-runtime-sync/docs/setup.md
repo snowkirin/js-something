@@ -1,22 +1,23 @@
 # End-to-end Setup
 
 This guide configures the complete flow for one Node.js or Docker deployment.
+Run all shell commands from the monorepo root unless stated otherwise.
 
 ## 1. Prepare the repository
 
 ```bash
-npm ci
-cp .env.example .env.local
-npm test
-npm run i18n:validate
-npm run build
+pnpm install --frozen-lockfile
+cp topics/i18n-runtime-sync/.env.example topics/i18n-runtime-sync/.env.local
+pnpm --filter @js-something/i18n-runtime-sync test
+pnpm --filter @js-something/i18n-runtime-sync i18n:validate
+pnpm --filter @js-something/i18n-runtime-sync build
 ```
 
 The committed starter catalogs are located at:
 
 ```text
-messages/en.json
-messages/ko.json
+topics/i18n-runtime-sync/messages/en.json
+topics/i18n-runtime-sync/messages/ko.json
 ```
 
 They are bundled into the Docker image and remain the final fallback.
@@ -30,7 +31,7 @@ Create a sheet tab named `translations` with this header and shape:
 | Home.title | Main heading | Runtime translations | 런타임 번역 |
 | Home.description | Main body | Edit the sheet | Sheet를 편집하세요 |
 
-Rules enforced by `npm run i18n:sync`:
+Rules enforced by `pnpm --filter @js-something/i18n-runtime-sync i18n:sync`:
 
 - `key`, `en`, and `ko` columns are required.
 - `key` is a unique dot-separated object path.
@@ -132,12 +133,12 @@ Use the same secret as `I18N_GITHUB_WEBHOOK_SECRET`.
 ## 8. Run with Docker
 
 ```bash
-docker build -t next-intl-runtime-sync .
+docker build --file topics/i18n-runtime-sync/Dockerfile --tag next-intl-runtime-sync .
 
 docker run --rm \
   --name next-intl-runtime-sync \
   -p 3000:3000 \
-  --env-file .env.local \
+  --env-file topics/i18n-runtime-sync/.env.local \
   next-intl-runtime-sync
 ```
 
@@ -148,7 +149,7 @@ The server installs bundled catalogs first and then fetches `I18N_GITHUB_REF` wh
 1. Edit a value in the `translations` tab.
 2. Confirm the standalone Apps Script execution succeeded.
 3. Confirm **Sync i18n catalogs** completed in GitHub Actions.
-4. Confirm the bot committed changed `messages/*.json` files.
+4. Confirm the bot committed changed `topics/i18n-runtime-sync/messages/*.json` files.
 5. Confirm the repository push webhook received a `2xx` response.
 6. Refresh `/en` or `/ko` and confirm the new copy is rendered.
 
@@ -158,9 +159,9 @@ If one stage fails, use [`operations.md`](operations.md) to locate the responsib
 
 Adding a locale is intentionally a code-reviewed change:
 
-1. Add the locale to `src/i18n/config.ts`.
-2. Add its bundled `messages/<locale>.json`.
-3. Import it into `src/i18n/runtime/catalog-store.ts` and add it to `bundledCatalogs`.
+1. Add the locale to `topics/i18n-runtime-sync/src/i18n/config.ts`.
+2. Add its bundled `topics/i18n-runtime-sync/messages/<locale>.json`.
+3. Import it into `topics/i18n-runtime-sync/src/i18n/runtime/catalog-store.ts` and add it to `bundledCatalogs`.
 4. Add the locale column to the Google Sheet.
 5. Add/update converter and runtime tests.
 6. Run the complete verification suite.

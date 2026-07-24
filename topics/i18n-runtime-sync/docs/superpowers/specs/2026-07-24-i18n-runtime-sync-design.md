@@ -7,7 +7,7 @@ Provide a Next.js and `next-intl` boilerplate where translators edit a private G
 ## Success Criteria
 
 - Human edits to the configured translation sheet trigger a GitHub Actions workflow through a standalone Google Apps Script project.
-- The workflow reads the sheet with a read-only Google service account, validates every catalog, writes `messages/<locale>.json`, and commits only real changes.
+- The workflow reads the sheet with a read-only Google service account, validates every catalog, writes `topics/i18n-runtime-sync/messages/<locale>.json`, and commits only real changes.
 - The running Node.js process receives a signed GitHub push webhook, fetches the exact committed catalogs by commit SHA, validates all locales, and swaps them atomically in memory.
 - A reload failure never replaces the last known-good catalog.
 - Next.js revalidates rendered routes after a successful reload so a new request sees the new copy.
@@ -30,11 +30,11 @@ Google Sheet edit
   -> GitHub workflow_dispatch
   -> sync-i18n workflow
   -> Google Sheets API read
-  -> validate and write messages/*.json
+  -> validate and write topics/i18n-runtime-sync/messages/*.json
   -> bot commit to the configured branch
   -> GitHub signed push webhook
   -> POST /api/internal/i18n/reload
-  -> fetch messages/*.json from GitHub Contents API at payload.after
+  -> fetch topics/i18n-runtime-sync/messages/*.json from GitHub Contents API at payload.after
   -> validate every locale
   -> atomic in-memory catalog swap
   -> revalidatePath('/', 'layout')
@@ -107,4 +107,3 @@ The application never calls GitHub per user request. It calls GitHub only during
 ## Operational Model
 
 The installable edit trigger starts a workflow for each relevant human edit. GitHub Actions concurrency groups cancel superseded runs. A scheduled workflow provides reconciliation because Apps Script edit triggers do not fire for changes made by another API or script. Git history provides auditing and rollback; reverting a translation commit emits another push event and reloads the reverted catalogs.
-

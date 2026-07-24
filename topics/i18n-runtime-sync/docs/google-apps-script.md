@@ -11,8 +11,8 @@ A script created through **Extensions → Apps Script** is bound to the sheet an
 1. Sign in to the automation Google account that can edit the translation sheet.
 2. Open [script.google.com](https://script.google.com).
 3. Create a new project named `i18n-github-dispatch`.
-4. Copy `apps-script/Code.gs` into the editor.
-5. In Project Settings, enable display of `appsscript.json` and copy `apps-script/appsscript.json`.
+4. Copy `topics/i18n-runtime-sync/apps-script/Code.gs` into the editor.
+5. In Project Settings, enable display of `appsscript.json` and copy `topics/i18n-runtime-sync/apps-script/appsscript.json`.
 
 The manifest grants spreadsheet trigger management, external HTTP request, and trigger-installation scopes.
 

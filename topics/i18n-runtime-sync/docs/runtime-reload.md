@@ -11,7 +11,7 @@ After the sync workflow commits generated JSON, GitHub sends a signed push webho
 1. reads the exact raw request body;
 2. verifies `X-Hub-Signature-256` with HMAC-SHA256;
 3. requires a `push` event on `refs/heads/<I18N_GITHUB_REF>`;
-4. fetches each `messages/<locale>.json` using `payload.after` as the exact Git commit ref;
+4. fetches each `topics/i18n-runtime-sync/messages/<locale>.json` using `payload.after` as the exact Git commit ref;
 5. validates the complete locale map;
 6. swaps the in-memory map once;
 7. calls `revalidatePath('/', 'layout')`.

@@ -19,7 +19,7 @@ Check:
 - `handleSheetEdit` is an installed **On edit** trigger;
 - the Apps Script **Executions** record;
 - the fine-grained token expiration and Actions write permission;
-- `GITHUB_WORKFLOW=sync-i18n.yml` and `GITHUB_REF=main`;
+- `GITHUB_WORKFLOW=sync-i18n.yml` and `GITHUB_REF=<configured runtime branch>` (for example, `main`);
 - the workflow file exists on the repository default branch.
 
 Run `testDispatch` to isolate GitHub dispatch from the spreadsheet event.
@@ -106,12 +106,12 @@ This implementation assumes one Node.js process. Do not run multiple replicas be
 Run before release:
 
 ```bash
-npm ci
-npm audit --audit-level=high
-npm test
-npm run lint
-npm run typecheck
-npm run i18n:validate
-npm run build
-docker build --tag next-intl-runtime-sync:test .
+pnpm install --frozen-lockfile
+pnpm audit --audit-level high
+pnpm test
+pnpm --filter @js-something/i18n-runtime-sync lint
+pnpm typecheck
+pnpm --filter @js-something/i18n-runtime-sync i18n:validate
+pnpm build
+docker build --tag next-intl-runtime-sync:test --file topics/i18n-runtime-sync/Dockerfile .
 ```

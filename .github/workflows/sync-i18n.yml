@@ -40,29 +40,35 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+          run_install: false
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: pnpm
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile --filter @js-something/i18n-runtime-sync...
 
       - name: Convert the Google Sheet to JSON
-        run: npm run i18n:sync
+        run: pnpm --filter @js-something/i18n-runtime-sync i18n:sync
         env:
           GOOGLE_SHEET_ID: ${{ vars.GOOGLE_SHEET_ID }}
           GOOGLE_SHEET_RANGE: ${{ vars.GOOGLE_SHEET_RANGE }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
 
       - name: Validate generated catalogs
-        run: npm run i18n:validate
+        run: pnpm --filter @js-something/i18n-runtime-sync i18n:validate
 
       - name: Commit changed catalogs
         shell: bash
         run: |
-          git add messages/
+          git add topics/i18n-runtime-sync/messages/
 
           if git diff --cached --quiet; then
             echo "No translation changes"
@@ -80,7 +86,7 @@ jobs:
           Confidence: high
           Scope-risk: narrow
           Directive: Validate every locale before updating generated catalogs
-          Tested: npm run i18n:validate
+          Tested: pnpm --filter @js-something/i18n-runtime-sync i18n:validate
           Not-tested: human linguistic review
           EOF
 
