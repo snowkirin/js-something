@@ -394,11 +394,13 @@ function loop(ts){
   const dt=(ts-lastTs)/1000; lastTs=ts;
   if(playing){
     // 쿼터 속도: QUARTERS_PER_SEC(162/60)=초당 쿼터 수, 속도 배율 적용
-    prevT = t;
     t += dt*speed*QUARTERS_PER_SEC;
     if(t>=TOTAL){ t=TOTAL; playing=false; stopAudioPlayback(); playBtn.textContent='▶ 재생'; initCursors(); prevT = -0.0001; }
   }
   triggerNow();
+  // 다음 프레임 구간 시작(prevT)을 t를 증가시킨 뒤 갱신.
+  // 첫 재생 프레임에는 센티널(-0.0001)이 그대로 남아 t=0 시작 음표가 n[0]>prevT 검사를 통과해 재생된다.
+  if(playing){ prevT = t; }
   draw(t);
   raf=requestAnimationFrame(loop);
 }
