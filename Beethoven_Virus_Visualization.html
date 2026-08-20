@@ -121,14 +121,14 @@ const TOTAL = 268;          // 총 길이 (쿼터, 계획상 값)
 const BARS = 67;            // 총 마디 수 (268/4)
 const QBAR = 4;             // 4/4
 const QUARTERS_PER_SEC = 162/60;  // 템포 162 QPM
-// 전체 데이터에서 각 악기의 음역 (낮은 미디 ~ 높은 미디)
+// 임베디드 데이터에서 계산한 각 악기의 실제 음역 (낮은 미디 ~ 높은 미디, ±2 패딩)
 const RANGE = {
-  ch4:[40,90], ch1:[40,90], ch5:[40,90],
-  ch3:[45,90], ch2:[40,85],
-  ch6:[28,60], ch9:[28,70], ch11:[36,72],
-  ch7:[33,60], ch8:[28,66]
+  ch4:[50,94], ch1:[43,84], ch5:[38,57],
+  ch3:[38,64], ch2:[43,72],
+  ch6:[26,45], ch9:[58,90], ch11:[49,90],
+  ch7:[26,54], ch8:[26,54]
 };
-// 미디 -> 낮은 미디 값(표시 음고 오프셋) : 각 밴드별 최소
+// 미디 -> 밴드 내 수직 위치 (마디 내부 정규화, 0=아래/低, 1=위/高)
 function norm(voice, midi){ const [lo,hi]=RANGE[voice]||[40,90]; const v=(midi-lo)/(hi-lo); return Math.max(0, Math.min(1, v)); }
 
 const cv = document.getElementById('cv');
@@ -278,7 +278,7 @@ speedIn.addEventListener('input',()=>{ speed=parseFloat(speedIn.value); speedVal
 window.addEventListener('resize',resize);
 
 /* ----그리기---- */
-const NOTE_H = 5; // 밴드당 노트 세로 크기 비율
+const NOTE_H = 5; // 노트 헤드 최소 반지름(px)
 
 function draw(time){
   resize(); // keep canvas size fresh (cheap check)
@@ -294,58 +294,58 @@ function draw(time){
   const cx = x0 + (time/TOTAL)*span;
 
   const labelY = 14;
+  // 노트가 차지하는 밴드 내 세로 공간 (라벨 영역 제외 후 피치 분포)
+  const noteTop = 18;        // 라벨 아래 여백
+  const noteBot = 8;         // 밴드 하단 여백
+  const noteSpan = bandH - noteTop - noteBot;
 
   for(let b=0;b<bandCount;b++){
     const voice = VOICES[b];
     const y0 = b*bandH;
-    const midY = y0 + bandH*0.5;
     const notes = DATA[voice.key];
 
-    // 밴드 배경 + 오선(수평선 5줄)
+    // 밴드 배경
     ctx.fillStyle = 'rgba(255,255,255,0.012)';
     ctx.fillRect(x0,y0,span,bandH);
-    ctx.strokeStyle='rgba(120,150,190,0.16)';
+    // 밴드 구분선
+    ctx.strokeStyle = 'rgba(120,150,190,0.10)';
     ctx.lineWidth=1;
-    for(let s=0;s<5;s++){ const yy=midY+(s-2)*bandH*0.09; ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(x1,yy);ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(x0,y0+bandH); ctx.lineTo(x1,y0+bandH); ctx.stroke();
 
-    // 라벨
+    // 피아노 롤 느낌의 흐린 수평 그리드 (밴드 내 6줄)
+    ctx.strokeStyle='rgba(120,150,190,0.10)';
+    ctx.lineWidth=1;
+    for(let s=0;s<=5;s++){
+      const yy = y0 + noteTop + (s/5)*noteSpan;
+      ctx.beginPath(); ctx.moveTo(x0,yy); ctx.lineTo(x1,yy); ctx.stroke();
+    }
+
+    // 악기 라벨 (밴드 좌상단)
     ctx.fillStyle = voice.color;
     ctx.font = '600 12px sans-serif';
     ctx.textAlign='left';
     ctx.fillText(voice.name, x0, y0+labelY);
 
-    // 노트 연결선 (주제 곡선) - 지나간 시간까지
-    ctx.strokeStyle = voice.color;
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    let last=null;
-    for(let i=0;i<notes.length;i++){
-      const n=notes[i];
-      if(n[0] > time+10) break;
-      const nx = x0 + (n[0]/TOTAL)*span;
-      const ny = midY + (0.5-norm(voice.key, n[2]))*bandH*0.72;
-      if(i===0 || notes[i-1][0]+notes[i-1][1] >= n[0]-0.6){ if(!last){ctx.moveTo(nx,ny);} else ctx.lineTo(nx,ny); last=true; }
-      else { ctx.moveTo(nx,ny); last=true; }
-    }
-    ctx.stroke();
-    ctx.globalAlpha=1;
-
-    // 노트 헤드
+    // 노트 헤드 (시간 x, 정규화된 피치 y)
     for(let i=0;i<notes.length;i++){
       const n=notes[i];
       if(n[0] > time+12) break; // 미래 노트는 그리지 않음(성능+가독성)
       const nx = x0 + (n[0]/TOTAL)*span;
-      const ny = midY + (0.5-norm(voice.key, n[2]))*bandH*0.72;
-      const r = 2.4 + n[1]*0.9;      // 음가에 따른 반지름
+      const ny = y0 + noteTop + (1-norm(voice.key, n[2]))*noteSpan;  // 높은 피치 = 위쪽
+      const r = NOTE_H + Math.min(2.5, n[1]*0.7);   // 음가에 따라 살짝 커짐
       const active = (time>=n[0] && time<n[0]+n[1]);
-      // 스크롤이 지나간 뒤 노트는 어둡게
+      // 지나간 노트는 어둡게, 미래 노트는 색상, 현재 재생 중은 흰색/밝게
       const played = time > n[0]+n[1];
-      ctx.globalAlpha = active ? 1 : (played?0.14:0.7);
+      ctx.globalAlpha = active ? 1 : (played?0.16:0.75);
       ctx.fillStyle = active? '#ffffff' : voice.color;
+      // 현재 재생 노트는 살짝 더 크게 + 외곽 광택
       ctx.beginPath();
       ctx.arc(nx,ny,r,0,Math.PI*2);
       ctx.fill();
+      if(active){
+        ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.arc(nx,ny,r+2,0,Math.PI*2); ctx.stroke();
+      }
     }
     ctx.globalAlpha=1;
   }
@@ -360,15 +360,20 @@ function draw(time){
   ctx.fillStyle='#cfe3ff';
   ctx.beginPath(); ctx.moveTo(cx-6,2); ctx.lineTo(cx+6,2); ctx.lineTo(cx,10); ctx.closePath(); ctx.fill();
 
-  // 마디 눈금
-  ctx.fillStyle='rgba(160,175,195,0.5)';
-  ctx.font='10px sans-serif'; ctx.textAlign='center';
-  const step = QBAR; // 1마디마다
+  // 마디 눈금 (4/4)
+  const barlabels=[];
   for(let bar=0; bar<=BARS; bar+=2){
     const bx = x0+(bar*QBAR/TOTAL)*span;
-    ctx.globalAlpha=0.5; ctx.strokeStyle='rgba(150,170,200,0.14)'; ctx.beginPath();ctx.moveTo(bx,0);ctx.lineTo(bx,H);ctx.stroke(); ctx.globalAlpha=1;
-    ctx.fillText(String(bar+1), bx, H-6);
+    if(bx<=x1){
+      ctx.globalAlpha=0.5; ctx.strokeStyle='rgba(150,170,200,0.14)';
+      ctx.beginPath();ctx.moveTo(bx,0);ctx.lineTo(bx,H);ctx.stroke();
+      barlabels.push([bx,String(bar+1)]);
+      ctx.globalAlpha=1;
+    }
   }
+  ctx.fillStyle='rgba(160,175,195,0.5)';
+  ctx.font='10px sans-serif'; ctx.textAlign='center';
+  for(const [bx,txt] of barlabels){ ctx.fillText(txt, bx, H-5); }
 
   // 상태 업데이트
   document.getElementById('bar').textContent = Math.floor(time/QBAR)+1;
