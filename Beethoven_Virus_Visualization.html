@@ -248,7 +248,8 @@ function triggerNow(){
       // 시작점이 현재 시각 근처(정확히 지금)면 재생
       if(Math.abs(n[0]-t) < 0.05){
         const now=AC.currentTime;
-        const ok=triggerNote(voice.key, n[2], now, n[1]/speed, cfg);
+        // durAbs는 초 단위 재생 길이: 노트 길이는 쿼터, 초당 쿼터 = QUARTERS_PER_SEC
+        const ok=triggerNote(voice.key, n[2], now, n[1]/QUARTERS_PER_SEC/speed, cfg);
         if(!ok){ continue; }   // 실패 시 커서를 전진시키지 않고 다음 프레임에 재시도
       }
       ci++;
@@ -385,8 +386,8 @@ function loop(ts){
   if(!lastTs) lastTs=ts;
   const dt=(ts-lastTs)/1000; lastTs=ts;
   if(playing){
-    // 쿼터 속도: BPM=60으로 1쿼터=1초 가정, 속도 배율 적용
-    t += dt*speed;
+    // 쿼터 속도: QUARTERS_PER_SEC(162/60)=초당 쿼터 수, 속도 배율 적용
+    t += dt*speed*QUARTERS_PER_SEC;
     if(t>=TOTAL){ t=TOTAL; playing=false; stopAudioPlayback(); playBtn.textContent='▶ 재생'; initCursors(); }
   }
   triggerNow();
