@@ -377,7 +377,6 @@ const NOTE_BAR_H = 7;    // 노트 바 높이(px)
 const JUDGE_BOT = 8;     // 판정선 하단 여백(px)
 const LABEL_H = 14;      // 상단 레인 라벨 높이(px)
 const PX_PER_Q = 46;     // 1쿼터당 세로 픽셀 (낙하 속도)
-const LOOKAHEAD = 14;    // 위쪽으로 미리 보여줄 미래 쿼터 수 (판정선 위 화면 상단까지 채움)
 const BEAM_DUR = 0.25;   // 키빔 지속 시간(초)
 let beams = [];          // 키빔 큐 : { lane, at(발음 예약 시각, AC 클럭 초), color }
 
@@ -413,12 +412,10 @@ function draw(time){
     ctx.textAlign='center';
     ctx.fillText(voice.name, lx+laneW/2, LABEL_H-3);
 
-    // 비트 흐린 가로 그리드 (판정선 위 일정 간격 박자선)
+    // 비트 흐린 가로 그리드 (판정선 위 레인 최상단까지 일정 간격 박자선)
     ctx.strokeStyle='rgba(120,150,190,0.06)';
     ctx.lineWidth=1;
-    for(let q=1; q<=LOOKAHEAD; q++){
-      const gy = judgeY - q*PX_PER_Q;
-      if(gy < LABEL_H) break;
+    for(let gy=judgeY-PX_PER_Q; gy>LABEL_H; gy-=PX_PER_Q){
       ctx.beginPath(); ctx.moveTo(lx,gy); ctx.lineTo(lx+laneW,gy); ctx.stroke();
     }
 
@@ -427,9 +424,8 @@ function draw(time){
     for(let i=0;i<notes.length;i++){
       const n=notes[i];
       const ahead = n[0] - time;
-      if(ahead > LOOKAHEAD) break;                 // 너무 미래는 그리지 않음
       const ny = judgeY - ahead*PX_PER_Q;          // 미래(ahead>0)=위, 과거(ahead<0)=아래(떨어져 지나감)
-      if(ny < LABEL_H) continue;                   // 라벨 위는 그리지 않음
+      if(ny < LABEL_H) break;                      // 라벨 위는 화면 밖 — 시작 시간 정렬 보장상 이후 노트는 전부 더 위
       // 판정: 노트 시작(n0)이 판정선(time)을 지나는 순간 = 재생 순간. 즉 ahead(=n0-time)가 0에서 -n1로 진행.
       //  이 구간에서만 하이라이트해 시각과 청각(실제 재생 시점)을 동기화.
       const active = (ahead <= 0 && ahead > -n[1]);
@@ -461,12 +457,12 @@ function draw(time){
       if(e > BEAM_DUR){ beams.splice(i,1); continue; }
       if(e < 0) continue;                        // 아직 발음 예약 시각 전
       const bx = x0 + bm.lane*laneW;
-      const bg = ctx.createLinearGradient(0, judgeY, 0, judgeY - LOOKAHEAD*PX_PER_Q);
+      const bg = ctx.createLinearGradient(0, judgeY, 0, LABEL_H);
       bg.addColorStop(0, bm.color);
       bg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.globalAlpha = (1 - e/BEAM_DUR)*0.55;
       ctx.fillStyle = bg;
-      ctx.fillRect(bx, judgeY - LOOKAHEAD*PX_PER_Q, laneW, LOOKAHEAD*PX_PER_Q);
+      ctx.fillRect(bx, LABEL_H, laneW, judgeY - LABEL_H);
     }
     ctx.globalAlpha = 1;
   }
