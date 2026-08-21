@@ -286,12 +286,13 @@ function triggerNow(){
       const n=notes[ci];
       const yetQ = n[0] - t;                  // 판정선까지 남은 쿼터(양수=미래, 음수=지난)
       if(yetQ > -1.5){                        // 노트가 판정선 근처(미래/지나가는 동안)면
-        // 노트가 판정선(n[0])에 도달하는 시각에 소리가 '귀에' 들리도록,
-        // 오디오 출력 버퍼 지연(latency)만큼 앞당긴 시각(when)으로 예약한다.
-        const when = AC.currentTime + (yetQ*secPerQ - latency);
+        // 소리는 출력 지연(latency)만큼 앞당겨 예약해 '귀 도달'을 판정선에 맞춘다.
+        // 키빔은 시각 요소이므로 지연 보상 없는 순수 도달 시각(visAt)에 켠다.
+        const visAt = AC.currentTime + yetQ*secPerQ;
+        const when = visAt - latency;
         const ok=triggerNote(voice.key, n[2], when, n[1]*secPerQ, cfg);
         if(!ok){ break; }   // 실패(아직 못 재생) 시 커서를 전진시키지 않고 다음 프레임에 재시도
-        beams.push({ lane:b, at:when, color:voice.color });   // 발음 순간 키빔 예약
+        beams.push({ lane:b, at:visAt, color:voice.color });   // 노트 도달 순간 키빔
       }
       ci++;
     }
