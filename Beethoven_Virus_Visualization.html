@@ -482,13 +482,6 @@ function draw(time){
   ctx.beginPath(); ctx.moveTo(x0-6,judgeY); ctx.lineTo(x0-2,judgeY-5); ctx.lineTo(x0-2,judgeY+5); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(x1+6,judgeY); ctx.lineTo(x1+2,judgeY-5); ctx.lineTo(x1+2,judgeY+5); ctx.closePath(); ctx.fill();
 
-  // 좌측 시간 표시 (몇 쿼터 전/후)
-  ctx.fillStyle='rgba(160,175,195,0.55)';
-  ctx.font='10px sans-serif'; ctx.textAlign='right';
-  ctx.fillText('+'+LOOKAHEAD+'q', x0-6, judgeY-LOOKAHEAD*PX_PER_Q);
-  ctx.fillText('now', x0-6, judgeY+3);
-  ctx.fillText('-'+(LOOKAHEAD)+'q', x0-6, judgeY+LOOKAHEAD*PX_PER_Q);
-
   // 상태 업데이트 (끝 마디에서 BARS를 넘지 않게 클램프, 카운트인 구간은 0으로 표시)
   const shown = Math.max(0, time);
   document.getElementById('bar').textContent = Math.min(BARS, Math.floor(shown/QBAR)+1);
