@@ -410,6 +410,14 @@ function draw(time){
     ctx.globalAlpha=1;
   }
 
+  // 레인 커버 : 상단을 어둡게 덮는 IIDX식 깊이감 오버레이. 노트 위, 판정선 아래에 깔린다.
+  const coverBot = judgeY - 2*PX_PER_Q;   // 판정선 위 2쿼터 지점까지 서서히 투명해진다
+  const coverGrad = ctx.createLinearGradient(0, LABEL_H, 0, coverBot);
+  coverGrad.addColorStop(0, 'rgba(0,0,0,0.88)');
+  coverGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = coverGrad;
+  ctx.fillRect(x0, LABEL_H, span, coverBot - LABEL_H);
+
   // 판정선 (현재 시점) : 전 폭 가로선 + 밝은 강조
   ctx.strokeStyle='#cfe3ff';
   ctx.lineWidth=2;
