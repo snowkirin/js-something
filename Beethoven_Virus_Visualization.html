@@ -127,15 +127,6 @@ const TOTAL = (()=>{
 })();
 const BARS = TOTAL/QBAR;    // 총 마디 수
 const QUARTERS_PER_SEC = 162/60;  // 템포 162 QPM
-// 임베디드 데이터에서 계산한 각 악기의 실제 음역 (낮은 미디 ~ 높은 미디, ±2 패딩)
-const RANGE = {
-  ch4:[50,94], ch1:[43,84], ch5:[38,57],
-  ch3:[38,64], ch2:[43,72],
-  ch6:[26,45], ch9:[58,90], ch11:[49,90],
-  ch7:[26,54], ch8:[26,54]
-};
-// 미디 -> 밴드 내 수직 위치 (마디 내부 정규화, 0=아래/低, 1=위/高)
-function norm(voice, midi){ const [lo,hi]=RANGE[voice]||[40,90]; const v=(midi-lo)/(hi-lo); return Math.max(0, Math.min(1, v)); }
 
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
@@ -349,7 +340,7 @@ speedIn.addEventListener('input',()=>{
 window.addEventListener('resize',resize);
 
 /* ----그리기 : 비트매니아 수직 낙하 ---- */
-const NOTE_H = 5;        // 노트 반지름(px)
+const NOTE_BAR_H = 7;    // 노트 바 높이(px)
 const JUDGE_BOT = 8;     // 판정선 하단 여백(px)
 const LABEL_H = 14;      // 상단 레인 라벨 높이(px)
 const PX_PER_Q = 46;     // 1쿼터당 세로 픽셀 (낙하 속도)
@@ -396,7 +387,7 @@ function draw(time){
       ctx.beginPath(); ctx.moveTo(lx,gy); ctx.lineTo(lx+laneW,gy); ctx.stroke();
     }
 
-    // 노트 : 세로로 떨어짐. y = 판정선 + (시작쿼터 - 현재쿼터)*PX_PER_Q
+    // 노트 : 세로로 떨어지는 IIDX식 가로 바. y = 판정선 + (시작쿼터 - 현재쿼터)*PX_PER_Q
     //  미래(n0>time) = 판정선 위, 과거(n0<time) = 판정선 아래로 내려감
     for(let i=0;i<notes.length;i++){
       const n=notes[i];
@@ -404,21 +395,16 @@ function draw(time){
       if(ahead > LOOKAHEAD) break;                 // 너무 미래는 그리지 않음
       const ny = judgeY - ahead*PX_PER_Q;          // 미래(ahead>0)=위, 과거(ahead<0)=아래(떨어져 지나감)
       if(ny < LABEL_H) continue;                   // 라벨 위는 그리지 않음
-      // 레인 내에서 음고에 따라 살짝 좌우로 흔들어 가독성 (옵션, 겹침 완화)
-      const nx = lx + laneW/2 + (norm(voice.key, n[2])-0.5)*laneW*0.35;
-      const r = NOTE_H;
       // 판정: 노트 시작(n0)이 판정선(time)을 지나는 순간 = 재생 순간. 즉 ahead(=n0-time)가 0에서 -n1로 진행.
       //  이 구간에서만 하이라이트해 시각과 청각(실제 재생 시점)을 동기화.
       const active = (ahead <= 0 && ahead > -n[1]);
       const played = ahead <= -n[1];
       ctx.globalAlpha = active ? 1 : (played?0.14:0.75);
       ctx.fillStyle = active? '#ffffff' : voice.color;
-      ctx.beginPath();
-      ctx.arc(nx,ny,r,0,Math.PI*2);
-      ctx.fill();
+      ctx.fillRect(lx+2, ny-NOTE_BAR_H/2, laneW-4, NOTE_BAR_H);
       if(active){
         ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=1.5;
-        ctx.beginPath(); ctx.arc(nx,ny,r+2,0,Math.PI*2); ctx.stroke();
+        ctx.strokeRect(lx+2, ny-NOTE_BAR_H/2, laneW-4, NOTE_BAR_H);
       }
     }
     ctx.globalAlpha=1;
