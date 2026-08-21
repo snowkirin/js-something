@@ -52,15 +52,6 @@
   input[type=range] { accent-color: var(--accent); }
   .map-note { font-size: 12px; color: var(--muted); opacity: .8; }
 </style>
-<script src="https://cdn.jsdelivr.net/gh/surikov/webaudiofont@master/npm/dist/WebAudioFontPlayer.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/surikov/webaudiofontdata@master/sound/0480_FluidR3_GM_sf2_file.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/surikov/webaudiofontdata@master/sound/0600_FluidR3_GM_sf2_file.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/surikov/webaudiofontdata@master/sound/0620_FluidR3_GM_sf2_file.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/surikov/webaudiofontdata@master/sound/0350_FluidR3_GM_sf2_file.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/surikov/webaudiofontdata@master/sound/0430_FluidR3_GM_sf2_file.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/surikov/webaudiofontdata@master/sound/0420_FluidR3_GM_sf2_file.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/surikov/webaudiofontdata@master/sound/0470_FluidR3_GM_sf2_file.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/surikov/webaudiofontdata@master/sound/0290_FluidR3_GM_sf2_file.js"></script>
 </head>
 <body>
 <header>
@@ -164,21 +155,26 @@ const speedIn=document.getElementById('speed');
 const speedVal=document.getElementById('speedVal');
 const soundBtn=document.getElementById('soundBtn');
 
-/* ---- Web AudioFont : 실제 현악기 샘플 스케줄러 ---- */
+/* ---- smplr : 고품질 사운드폰트 샘플러 ---- */
 let AC=null, master=null;
-let WafPlayer=null;
-// 성부별 악기(실제 현악기 사운드폰트) / 음량
+let smplr=null;              // 동적 import한 smplr 모듈
+let instruments=null;        // { voiceKey: [Soundfont 인스턴스...] } (레이어 지원)
+let audioLoadPromise=null;   // 전체 샘플 로딩 Promise
+let audioReadyFlag=false;    // 모든 악기 준비 완료
+let audioUnavailable=false;  // 로드 실패 → 무음 시각화 폴백
+let loadProgress={loaded:0,total:0};   // 로딩 진행률 합산 카운터
+// 성부별 악기(MusyngKite 프리셋) / 음량 / 스테레오 팬(오케스트라 세팅)
 const VOICE_AUDIO = {
-  ch4:{ preset:'_tone_0480_FluidR3_GM_sf2_file', gain:0.42 },
-  ch1:{ preset:'_tone_0480_FluidR3_GM_sf2_file', gain:0.30 },
-  ch5:{ preset:'_tone_0480_FluidR3_GM_sf2_file', gain:0.26 },
-  ch3:{ preset:'_tone_0620_FluidR3_GM_sf2_file', gain:0.32 },
-  ch2:{ preset:'_tone_0600_FluidR3_GM_sf2_file', gain:0.30 },
-  ch6:{ preset:'_tone_0350_FluidR3_GM_sf2_file', gain:0.38 },
-  ch9:{ preset:'_tone_0430_FluidR3_GM_sf2_file', gain:0.38 },
-  ch11:{ preset:'_tone_0420_FluidR3_GM_sf2_file', gain:0.34 },
-  ch7:{ preset:'_tone_0470_FluidR3_GM_sf2_file', gain:0.34 },
-  ch8:{ preset:'_tone_0290_FluidR3_GM_sf2_file', gain:0.30 },
+  ch4:{ presets:['string_ensemble_1','string_ensemble_2'], gain:0.42, pan:0 },
+  ch1:{ presets:['string_ensemble_1'], gain:0.30, pan:-0.45 },
+  ch5:{ presets:['string_ensemble_1'], gain:0.26, pan:0.45 },
+  ch3:{ presets:['synth_brass_1'], gain:0.32, pan:0.35 },
+  ch2:{ presets:['french_horn'], gain:0.30, pan:-0.25 },
+  ch6:{ presets:['electric_bass_finger'], gain:0.38, pan:0 },
+  ch9:{ presets:['contrabass'], gain:0.38, pan:-0.30 },
+  ch11:{ presets:['cello'], gain:0.34, pan:0.30 },
+  ch7:{ presets:['timpani'], gain:0.34, pan:-0.10 },
+  ch8:{ presets:['overdriven_guitar'], gain:0.30, pan:0.20 },
 };
 
 function ensureAudio(){
@@ -186,38 +182,55 @@ function ensureAudio(){
     AC=new (window.AudioContext||window.webkitAudioContext)();
     master=AC.createGain();
     master.gain.value=0.0;           // start silent, ramp on play
-    master.connect(AC.destination);
     // gentle master compressor to avoid clipping
     const comp=AC.createDynamicsCompressor();
-    master.disconnect(AC.destination);
     master.connect(comp); comp.connect(AC.destination);
-    // WebAudioFont 플레이어 초기화 + 사운드폰트 디코딩
-    // (라이브러리 로드 실패 시에도 시각화는 계속 동작하도록 예외를 흡수)
-    try{
-      WafPlayer=new WebAudioFontPlayer();
-      WafPlayer.loader.decodeAfterLoading(AC, '_tone_0480_FluidR3_GM_sf2_file');
-      WafPlayer.loader.decodeAfterLoading(AC, '_tone_0600_FluidR3_GM_sf2_file');
-      WafPlayer.loader.decodeAfterLoading(AC, '_tone_0620_FluidR3_GM_sf2_file');
-      WafPlayer.loader.decodeAfterLoading(AC, '_tone_0350_FluidR3_GM_sf2_file');
-      WafPlayer.loader.decodeAfterLoading(AC, '_tone_0430_FluidR3_GM_sf2_file');
-      WafPlayer.loader.decodeAfterLoading(AC, '_tone_0420_FluidR3_GM_sf2_file');
-      WafPlayer.loader.decodeAfterLoading(AC, '_tone_0470_FluidR3_GM_sf2_file');
-      WafPlayer.loader.decodeAfterLoading(AC, '_tone_0290_FluidR3_GM_sf2_file');
-    }catch(e){
-      WafPlayer=null;
-      if(window.console) console.warn('WebAudioFont 로드 실패, 사운드를 사용할 수 없습니다.', e);
-    }
   }
   if(AC.state==='suspended') AC.resume();
+  if(!audioLoadPromise && !audioUnavailable){
+    audioLoadPromise=(async()=>{
+      try{
+        smplr=await import('https://cdn.jsdelivr.net/npm/smplr@1.0.0/+esm');
+        instruments={};
+        const progMap={};
+        const proms=[];
+        for(const v of VOICES){
+          const cfg=VOICE_AUDIO[v.key];
+          const vg=AC.createGain();
+          vg.gain.value=cfg.gain;
+          vg.connect(master);
+          instruments[v.key]=cfg.presets.map((p,i)=>{
+            const key=v.key+'_'+i;
+            const inst=smplr.Soundfont(AC,{
+              instrument:p, pan:cfg.pan, destination:vg,
+              onLoadProgress:({loaded,total})=>{
+                progMap[key]={loaded,total};
+                let L=0,T=0;
+                for(const k in progMap){ L+=progMap[k].loaded; T+=progMap[k].total; }
+                loadProgress={loaded:L,total:T};
+              }
+            });
+            proms.push(inst.ready);
+            return inst;
+          });
+        }
+        await Promise.all(proms);
+      }catch(e){
+        console.warn('smplr 로드 실패, 무음 시각화로 폴백합니다.', e);
+        audioUnavailable=true;
+      }
+    })();
+    audioLoadPromise.then(()=>{ audioReadyFlag=true; });
+  }
   return AC;
 }
 
-function triggerNote(voiceKey, midi, startAbs, durAbs, cfg){
-  // 사운드폰트를 아직 재생할 수 없으면 false를 반환 (호출부에서 커서를 전진시키지 않도록)
-  if(!WafPlayer) return false;
-  if(!WafPlayer.loader.loaded(cfg.preset)) return false;
-  // 실제 악기 샘플 재생 (duration은 초 단위)
-  WafPlayer.queueWaveTable(AC, master, window[cfg.preset], startAbs, midi, Math.max(0.15, durAbs), cfg.gain);
+function triggerNote(voiceKey, midi, startAbs, durAbs){
+  // 아직 샘플러가 준비되지 않았으면 false (호출부가 커서를 전진시키지 않고 재시도)
+  if(!instruments || !instruments[voiceKey]) return false;
+  for(const inst of instruments[voiceKey]){
+    inst.start({ note:midi, velocity:100, time:startAbs, duration:Math.max(0.15,durAbs) });
+  }
   return true;
 }
 
@@ -252,7 +265,7 @@ function stopPlayback(){
   stopAudioPlayback();
   // 일시정지/정지 시 미래 예약된 노트(AHEAD_Q 치)를 취소하지 않으면
   // 재개 후 옛 타이밍에 발음되어 싱크가 어긋난다.
-  if(WafPlayer && AC) WafPlayer.cancelQueue(AC);
+  if(instruments){ for(const k in instruments){ for(const inst of instruments[k]) inst.stop(); } }
   beams.length = 0;    // 잔여 키빔 제거
 }
 
@@ -276,11 +289,10 @@ function triggerNow(){
   for(let b=0;b<VOICES.length;b++){
     const voice=VOICES[b];
     const notes=DATA[voice.key];
-    const cfg=VOICE_AUDIO[voice.key];
     let ci=voiceCursor[voice.key]||0;
     // 성부별로 디코딩 완료 여부 확인. 미완료면 이번 프레임은 커서를 전진시키지 않고
     // 같은 노트를 다음 프레임에서 다시 재시도(디코딩 지연 시 시작부 음표 보존).
-    if(!WafPlayer || !WafPlayer.loader.loaded(cfg.preset)) continue;
+    if(!instruments) continue;
     const secPerQ = 1/(QUARTERS_PER_SEC*speed);   // 1쿼터 = 몇 초(속도 반영)
     while(ci<notes.length && notes[ci][0] <= t + AHEAD_Q){
       const n=notes[ci];
@@ -290,7 +302,7 @@ function triggerNow(){
         // 키빔은 시각 요소이므로 지연 보상 없는 순수 도달 시각(visAt)에 켠다.
         const visAt = AC.currentTime + yetQ*secPerQ;
         const when = visAt - latency;
-        const ok=triggerNote(voice.key, n[2], when, n[1]*secPerQ, cfg);
+        const ok=triggerNote(voice.key, n[2], when, n[1]*secPerQ);
         if(!ok){ break; }   // 실패(아직 못 재생) 시 커서를 전진시키지 않고 다음 프레임에 재시도
         beams.push({ lane:b, at:visAt, color:voice.color });   // 노트 도달 순간 키빔
       }
@@ -304,11 +316,9 @@ function triggerNow(){
 // 곡 시작(0초부터 연주되는 String II / Brass / French Horn 등)의 첫 노트가 누락되지 않게 한다.
 function allSoundsReady(){
   if(!AC) return false;
-  // 사운드폰트 로드 자체가 실패한 환경(CDN 차단 등)이면 무음 재생으로 폴백.
+  // 로드 자체가 실패한 환경(CDN 차단 등)이면 무음 재생으로 폴백.
   // 재생 자체를 막으면 AC 클럭 기반 시각화도 시작할 수 없다.
-  if(!WafPlayer) return true;
-  for(const v of VOICES){ const c=VOICE_AUDIO[v.key]; if(!WafPlayer.loader.loaded(c.preset)) return false; }
-  return true;
+  return audioReadyFlag || audioUnavailable;
 }
 
 playBtn.addEventListener('click',()=>{
@@ -475,6 +485,9 @@ function loop(ts){
       loadWaiting = false;
       startPlayback();
       playBtn.textContent = '⏸ 일시정지';
+    }else if(loadProgress.total>0){
+      const pct=Math.round(loadProgress.loaded/loadProgress.total*100);
+      playBtn.textContent='⏳ 사운드 로딩 중... '+pct+'%';
     }
   }
   if(playing){
