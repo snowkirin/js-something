@@ -157,6 +157,7 @@ const soundBtn=document.getElementById('soundBtn');
 
 /* ---- smplr : 고품질 사운드폰트 샘플러 ---- */
 let AC=null, master=null;
+let reverbSend=null, convolver=null, wetGain=null;   // 홀 리버브 체인
 let smplr=null;              // 동적 import한 smplr 모듈
 let instruments=null;        // { voiceKey: [Soundfont 인스턴스...] } (레이어 지원)
 let audioLoadPromise=null;   // 전체 샘플 로딩 Promise
@@ -177,14 +178,32 @@ const VOICE_AUDIO = {
   ch8:{ presets:['overdriven_guitar'], gain:0.30, pan:0.20 },
 };
 
+// 합성 홀 리버브 IR : 스테레오 노이즈를 거듭제곱 감쇠시켜 잔향 꼬리를 만든다.
+function makeHallIR(ac, seconds){
+  const rate=ac.sampleRate, len=Math.max(1, Math.floor(rate*seconds));
+  const buf=ac.createBuffer(2, len, rate);
+  for(let ch=0; ch<2; ch++){
+    const d=buf.getChannelData(ch);
+    for(let i=0;i<len;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/len, 2.5); }
+  }
+  return buf;
+}
+
 function ensureAudio(){
   if(!AC){
     AC=new (window.AudioContext||window.webkitAudioContext)();
     master=AC.createGain();
     master.gain.value=0.0;           // start silent, ramp on play
-    // gentle master compressor to avoid clipping
+    // master compressor : threshold/ratio 튜닝으로 묶되 과도한 스쿼시 방지
     const comp=AC.createDynamicsCompressor();
+    comp.threshold.value=-18; comp.knee.value=20; comp.ratio.value=3;
+    comp.attack.value=0.004; comp.release.value=0.24;
     master.connect(comp); comp.connect(AC.destination);
+    // 합성 홀 리버브 : dry(master)와 별도로 send → convolver → wet → master 귀환
+    reverbSend=AC.createGain(); reverbSend.gain.value=1;
+    convolver=AC.createConvolver(); convolver.buffer=makeHallIR(AC, 1.8);
+    wetGain=AC.createGain(); wetGain.gain.value=0.35;
+    reverbSend.connect(convolver); convolver.connect(wetGain); wetGain.connect(master);
   }
   if(AC.state==='suspended') AC.resume();
   if(!audioLoadPromise && !audioUnavailable){
@@ -199,6 +218,7 @@ function ensureAudio(){
           const vg=AC.createGain();
           vg.gain.value=cfg.gain;
           vg.connect(master);
+          vg.connect(reverbSend);
           instruments[v.key]=cfg.presets.map((p,i)=>{
             const key=v.key+'_'+i;
             const inst=smplr.Soundfont(AC,{
