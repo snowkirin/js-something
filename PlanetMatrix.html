@@ -372,14 +372,11 @@ function buildBackgroundParticles() {
   scene.add(new THREE.Points(geometry, material));
 }
 
-buildBackgroundParticles();
-
 loadCountries()
   .then((lines) => {
     earthGroup.add(lines);
     buildOcean();
     buildLandFill();
-    buildParticleGlobe();
   })
   .catch((err) => console.error('[planet-matrix] 국경 로드 실패:', err));
 
