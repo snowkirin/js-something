@@ -199,7 +199,7 @@ async function loadCountries() {
     color: 0x00ffd0,
     transparent: true,
     opacity: 0.95,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     depthWrite: false,
   });
   return new THREE.LineSegments(geometry, material);
@@ -367,7 +367,7 @@ function buildBackgroundParticles() {
     transparent: true,
     opacity: 0.5,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
   scene.add(new THREE.Points(geometry, material));
 }
