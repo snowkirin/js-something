@@ -1,0 +1,39 @@
+{
+  "title": "Canon and Gigue (Canon) - Johann Pachelbel, P.37",
+  "instrumentation": "3 violins + basso continuo (cello + keyboard)",
+  "key": "D major",
+  "meter": "4/4",
+  "total_measures": 57,
+  "structure": {
+    "canon_measures": 57,
+    "ground_bass": "8-bar D-G oscillation: D3-G2 2-bar motif repeated (ground bass)",
+    "canon_technique": "Unison canon: 3 violins imitate the theme one measure apart"
+  },
+  "parts": [
+    {
+      "index": 0,
+      "name": "Violin",
+      "note_count": 535
+    },
+    {
+      "index": 1,
+      "name": "Violin",
+      "note_count": 519
+    },
+    {
+      "index": 2,
+      "name": "Violin",
+      "note_count": 503
+    },
+    {
+      "index": 3,
+      "name": "Violoncello",
+      "note_count": 225
+    },
+    {
+      "index": 4,
+      "name": "Keyboard",
+      "note_count": 809
+    }
+  ]
+}
