@@ -53,6 +53,7 @@ pnpm --filter @js-something/hello-typescript start
 
 - [`hello-typescript`](topics/hello-typescript): TypeScript 함수, 직접 실행, 테스트, 빌드의 최소 예제
 - [`i18n-runtime-sync`](topics/i18n-runtime-sync): Google Sheet에서 검증된 번역을 GitHub와 단일 Next.js Node 런타임에 반영하는 예제
+- [`json-render-demo`](topics/json-render-demo): json-render(Generative UI)로 디자인 시스템 컴포넌트를 Catalog에 등록해 AI가 다이나믹한 UI를 생성하는 예제
 
 `i18n-runtime-sync` 주제를 실행하려면 저장소 루트에서 다음 명령을 사용합니다.
 
