@@ -728,10 +728,11 @@ function faceLatLon(lat, lon) {
   controls.update();
 }
 window.__pm.face = faceLatLon;
-// `window.__pm.get x() {}` 문법은 무효 — Object.defineProperty 게터로 노출
-Object.defineProperty(window.__pm, 'selected', { get: () => selectedCountry });
-Object.defineProperty(window.__pm, 'hovered', { get: () => hoverCountry });
-Object.defineProperty(window.__pm, 'hudText', { get: () => hudStatus.textContent });
+// 원안의 `window.__pm.get selected() { ... }`는 JS 문법 오류(개체에 게터 직접 대입 불가)라
+// 동일 동작의 Object.defineProperty 게터로 대체(라이브 게터)
+Object.defineProperty(window.__pm, 'selected', { enumerable: true, get: () => selectedCountry });
+Object.defineProperty(window.__pm, 'hovered', { enumerable: true, get: () => hoverCountry });
+Object.defineProperty(window.__pm, 'hudText', { enumerable: true, get: () => hudStatus.textContent });
 ```
 
 - [ ] **Step 2: 문법 체크**
@@ -778,7 +779,7 @@ orca eval --expression "
 })()" --json
 ```
 
-Expected: `sx, sy`가 화면 중앙 부근(도쿄가 정면이므로), `hoverName="Japan"`, `selName="Japan"`, `hud`에 `SELECTED: JAPAN (3x.x°N, 13x.x°E)` (좌표는 도쿄가 아니라 일본 전체 심점이라 36~38°N, 137~140°E 부근), `afterDeselect=null`.
+Expected: `sx, sy`가 화면 중앙 부근(도쿄가 정면이므로), `hoverName="Japan"`, `selName="Japan"`, `hud`에 `SELECTED: JAPAN (3x.x°N, 13x.x°E)` (좌표는 도쿄가 아니라 일본 전체 심점이라 35.6°N, 135.0°E 부근 — 외곽선 정점 평균 알고리즘 실제 산출값), `afterDeselect=null`.
 
 - [ ] **Step 4: 스크린샷으로 하이라이트 시각 확인**
 
