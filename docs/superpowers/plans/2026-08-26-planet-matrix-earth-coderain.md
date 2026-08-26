@@ -35,7 +35,7 @@
 - Create: `PlanetMatrix.html` (루트)
 
 **Interfaces:**
-- Produces: 전역 상태(`R, RAIN_W, RAIN_H, MASK_W, MASK_H, RAIN_PX_PER_SEC, FADE_ALPHA, OCEAN_SPARSE, GLYPHS`, `glyphSize, rotSpeed, rotDir, rainSpeed, paused, maskData, countries, hoverCountry, selectedCountry, terrainReady, terrainFailed, landRatio`), `canvas, renderer, scene, camera, controls, ocean, stars`, resize 처리, `window.__pm = {}`, 스텁 `let stepRain = () => {}`, 부트 시 `animate()` 시작. 이후 태스크는 `// --SECTION:terrain--` / `// --SECTION:rain--` / `// --SECTION:highlight--` / `// --SECTION:panel--` / `// --SECTION:boot-end--` 마커를 실제 코드로 교체한다.
+- Produces: 전역 상태(`R, RAIN_W, RAIN_H, MASK_W, MASK_H, RAIN_PX_PER_SEC, FADE_ALPHA, OCEAN_SPARSE, GLYPHS`, `glyphSize, rotSpeed, rotDir, rainSpeed, paused, frozen, maskData, countries, hoverCountry, selectedCountry, terrainReady, terrainFailed, landRatio`), `canvas, renderer, scene, camera, controls, ocean, stars`, resize 처리, `window.__pm = {}`, 스텁 `let stepRain = () => {}`, 부트 시 `animate()` 시작. 이후 태스크는 `// --SECTION:terrain--` / `// --SECTION:rain--` / `// --SECTION:highlight--` / `// --SECTION:panel--` / `// --SECTION:boot-end--` 마커를 실제 코드로 교체한다.
 
 - [ ] **Step 1: `PlanetMatrix.html` 전체 생성**
 
@@ -118,6 +118,7 @@ let rotSpeed = 0.8;
 let rotDir = 1;
 let rainSpeed = 1;
 let paused = false;
+let frozen = false;       // 테스트용 회전 고정 플래그 (Task 4 __pm.freeze)
 let maskData = null;      // Uint8ClampedArray(RGBA), 준비 전 null
 let countries = [];
 let hoverCountry = null;
@@ -184,7 +185,7 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-  controls.autoRotate = !paused;
+  controls.autoRotate = !paused && !frozen;
   controls.update();
   if (!paused) stepRain(dt);
   renderer.render(scene, camera);
@@ -715,7 +716,7 @@ canvas.addEventListener('pointerleave', () => {
   }
 });
 
-window.__pm.freeze = (v) => { controls.autoRotate = !v; };
+window.__pm.freeze = (v) => { frozen = !!v; };
 window.__pm.screenOfLatLon = screenOfLatLon;
 // camera/controls는 module 스코프라 page eval에서 직접 접근 불가 — face 헬퍼로 노출
 function faceLatLon(lat, lon) {
@@ -727,9 +728,10 @@ function faceLatLon(lat, lon) {
   controls.update();
 }
 window.__pm.face = faceLatLon;
-window.__pm.get selected() { return selectedCountry; }
-window.__pm.get hovered() { return hoverCountry; }
-window.__pm.get hudText() { return hudStatus.textContent; }
+// `window.__pm.get x() {}` 문법은 무효 — Object.defineProperty 게터로 노출
+Object.defineProperty(window.__pm, 'selected', { get: () => selectedCountry });
+Object.defineProperty(window.__pm, 'hovered', { get: () => hoverCountry });
+Object.defineProperty(window.__pm, 'hudText', { get: () => hudStatus.textContent });
 ```
 
 - [ ] **Step 2: 문법 체크**
