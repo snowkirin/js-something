@@ -128,10 +128,7 @@ function buildLandFill() {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   const material = new THREE.MeshBasicMaterial({
     color: 0x2fbfbf,
-    transparent: true,
-    opacity: 0.4,
-    side: THREE.DoubleSide,
-    depthWrite: false,
+    side: THREE.FrontSide,
   });
   const land = new THREE.Mesh(geometry, material);
   earthGroup.add(land);
