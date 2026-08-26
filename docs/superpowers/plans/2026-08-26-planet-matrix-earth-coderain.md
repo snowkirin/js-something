@@ -302,15 +302,12 @@ function pointInRing(lat, lon, ring) {
 
 function pointInCountry(lat, lon, c) {
   for (const p of c.polys) {
-    let inOuter = false;
-    for (const r of p.outers) {
-      if (pointInRing(lat, lon, r)) { inOuter = true; break; }
-    }
-    if (!inOuter) continue;
-    for (const h of p.holes) {
-      if (pointInRing(lat, lon, h)) return false;
-    }
-    return true;
+    // evenodd XOR(canvas fill과 동일 의미) — 50m 데이터에서 남극은 outer가 남극점 -89.999°
+    // 퇴화 링이고 해안선이 hole이라, inOuter-first 로직으로는 대륙 전체를 안쪽으로 판정 불가
+    let inside = false;
+    for (const r of p.outers) if (pointInRing(lat, lon, r)) inside = !inside;
+    for (const h of p.holes) if (pointInRing(lat, lon, h)) inside = !inside;
+    if (inside) return true;
   }
   return false;
 }
@@ -956,7 +953,7 @@ orca screenshot --json
 체크리스트(스펙 "검증" 섹션과 동일):
 1. 북극 상단, 그린란드·남극 위치 정상, 날짜 변경선 seam 아티팩트 없음(카메라를 경도 180° 부근으로 돌려 러시아 극동·알래스카 경계 확인)
 2. 대륙=선명한 초록 레인, 대양=희미 — 대륙 윤곽 식별 가능
-3. hover 정확성: 러시아(63, 178), 인도네시아(-6.2, 106.8 자카르타 — 원 좌표 -2,118은 자바해 해역, Task 6에서 재검증), 나미비아(-20, 18), 일본(35.6, 139.7) — `window.__pm.freeze(true)` + `screenOfLatLon` + 합성 pointermove로 각각 `hovered.name` 확인
+3. hover 정확성: 러시아(63, 178), 인도네시아(-6.2, 106.8 자카르타 — 원 좌표 -2,118은 자바해 해역, Task 6에서 재검증), 나미비아(-20, 18), 일본(35.6, 139.7), **남극(-78.5, 100 Vostok → "Antarctica", 회귀 포인트 — 50m 데이터 퇴화 outer 링 결함 방지)** — `window.__pm.freeze(true)` + `screenOfLatLon` + 합성 pointermove로 각각 `hovered.name` 확인
 4. click 선택/해제 동작 (Task 4 Step 3와 동일 절차)
 5. 패널 6개 컨트롤 모두 동작 (Task 5 Step 4와 동일 절차)
 6. 콘솔 에러 0건
