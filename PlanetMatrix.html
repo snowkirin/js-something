@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Planet Matrix — Earth</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050810; font-family: "SF Mono", "Consolas", monospace; }
+  #scene { position: fixed; inset: 0; display: block; }
+  #hud {
+    position: fixed; bottom: 18px; left: 18px; color: rgba(0, 255, 208, 0.55);
+    font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+    pointer-events: none; text-shadow: 0 0 8px rgba(0, 255, 208, 0.35); z-index: 10;
+  }
+  #hud-status { margin-top: 4px; opacity: 0.75; }
+  #panel {
+    position: fixed; top: 18px; right: 18px; width: 230px;
+    background: rgba(3, 12, 10, 0.78); border: 1px solid rgba(0, 255, 208, 0.25);
+    border-radius: 6px; padding: 12px 14px; color: #8ff5d8; font-size: 12px;
+    z-index: 10; backdrop-filter: blur(4px);
+  }
+  #panel h2 { margin: 0 0 10px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: rgba(0, 255, 208, 0.8); }
+  #panel .row { display: flex; align-items: center; justify-content: space-between; margin: 8px 0; gap: 8px; }
+  #panel label { flex: 0 0 auto; }
+  #panel input[type=range] { flex: 1; accent-color: #00ffc8; min-width: 0; }
+  #panel select, #panel button {
+    background: #06231c; color: #8ff5d8; border: 1px solid rgba(0, 255, 208, 0.35);
+    border-radius: 4px; font: inherit; padding: 2px 8px;
+  }
+  #panel .val { min-width: 34px; text-align: right; color: #eaffea; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "topojson-client": "https://cdn.jsdelivr.net/npm/topojson-client@3/+esm"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  <div id="hud-title">PLANETARY MATRIX // EARTH</div>
+  <div id="hud-status">SCENE READY</div>
+</div>
+<div id="panel">
+  <h2>컨트롤</h2>
+  <div class="row"><label>회전 속도</label><input id="ctl-rotate" type="range" min="0" max="3" step="0.1" value="0.8"><span class="val" id="val-rotate">0.8</span></div>
+  <div class="row"><label>회전 방향</label><select id="ctl-dir"><option value="1">정방향</option><option value="-1">역방향</option></select></div>
+  <div class="row"><label>레인 속도</label><input id="ctl-rain" type="range" min="0.2" max="3" step="0.1" value="1"><span class="val" id="val-rain">1.0</span></div>
+  <div class="row"><label>글리프 크기</label><input id="ctl-glyph" type="range" min="10" max="24" step="2" value="16"><span class="val" id="val-glyph">16</span></div>
+  <div class="row"><label>별 파티클</label><select id="ctl-stars"><option value="on">켜기</option><option value="off">끄기</option></select></div>
+  <div class="row"><button id="ctl-pause">일시정지</button></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { feature } from 'topojson-client';
+
+// ================= 상수 =================
+const R = 1;
+const RAIN_W = 2048;
+const RAIN_H = 1024;
+const MASK_W = 1024;
+const MASK_H = 512;
+const RAIN_PX_PER_SEC = 220;
+const FADE_ALPHA = 0.15;
+const OCEAN_SPARSE = 0.18;
+const GLYPHS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+// ================= 상태 =================
+let glyphSize = 16;
+let rotSpeed = 0.8;
+let rotDir = 1;
+let rainSpeed = 1;
+let paused = false;
+let maskData = null;      // Uint8ClampedArray(RGBA), 준비 전 null
+let countries = [];
+let hoverCountry = null;
+let selectedCountry = null;
+let terrainReady = false;
+let terrainFailed = false;
+let landRatio = 0;
+
+// ================= 렌더러 / 씬 =================
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050810);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 0.6, 3.2);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.enablePan = false;
+controls.minDistance = 1.4;
+controls.maxDistance = 8;
+controls.autoRotate = true;
+controls.autoRotateSpeed = rotSpeed * rotDir;
+
+// 오션 베이스 구
+const ocean = new THREE.Mesh(
+  new THREE.SphereGeometry(R * 0.999, 48, 48),
+  new THREE.MeshBasicMaterial({ color: 0x071322 })
+);
+scene.add(ocean);
+
+// 배경 별 파티클
+function buildStars() {
+  const n = 1500;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = 6 + Math.random() * 6;
+    pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    pos[i * 3 + 1] = r * Math.cos(phi);
+    pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({ color: 0x2f8f74, size: 0.03, transparent: true, opacity: 0.6, depthWrite: false });
+  return new THREE.Points(g, m);
+}
+const stars = buildStars();
+scene.add(stars);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ================= 부트 =================
+window.__pm = {};
+let stepRain = () => {};
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  controls.autoRotate = !paused;
+  controls.update();
+  if (!paused) stepRain(dt);
+  renderer.render(scene, camera);
+}
+
+// --SECTION:terrain--
+// --SECTION:rain--
+// --SECTION:highlight--
+// --SECTION:panel--
+// --SECTION:boot-end--
+
+animate();
+</script>
+</body>
+</html>
