@@ -546,8 +546,56 @@ window.__pm.face = faceLatLon;
 Object.defineProperty(window.__pm, 'selected', { enumerable: true, get: () => selectedCountry });
 Object.defineProperty(window.__pm, 'hovered', { enumerable: true, get: () => hoverCountry });
 Object.defineProperty(window.__pm, 'hudText', { enumerable: true, get: () => hudStatus.textContent });
-// --SECTION:panel--
-// --SECTION:boot-end--
+// ================= 제어 패널 바인딩 =================
+const $ = (id) => document.getElementById(id);
+
+$('ctl-rotate').addEventListener('input', (e) => {
+  rotSpeed = +e.target.value;
+  $('val-rotate').textContent = rotSpeed.toFixed(1);
+  controls.autoRotateSpeed = rotDir * rotSpeed;
+});
+
+$('ctl-dir').addEventListener('change', (e) => {
+  rotDir = +e.target.value;
+  controls.autoRotateSpeed = rotDir * rotSpeed;
+});
+
+$('ctl-rain').addEventListener('input', (e) => {
+  rainSpeed = +e.target.value;
+  $('val-rain').textContent = rainSpeed.toFixed(1);
+});
+
+$('ctl-glyph').addEventListener('input', (e) => {
+  glyphSize = +e.target.value;
+  $('val-glyph').textContent = glyphSize;
+  rebuildRain();
+});
+
+$('ctl-stars').addEventListener('change', (e) => {
+  stars.visible = e.target.value === 'on';
+});
+
+$('ctl-pause').addEventListener('click', (e) => {
+  paused = !paused;
+  e.target.textContent = paused ? '재개' : '일시정지';
+});
+
+window.__pm.state = () => ({
+  rotSpeed, rotDir, rainSpeed, glyphSize, paused,
+  starsVisible: stars.visible,
+  cols: window.__pm.rain?.cols,
+});
+
+// ================= 부트 =================
+rebuildRain();
+updateHud();
+loadTerrain()
+  .then(() => updateHud())
+  .catch((err) => {
+    console.error('[planet-matrix] terrain load failed:', err);
+    terrainFailed = true;
+    updateHud();
+  });
 
 animate();
 </script>
