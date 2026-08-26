@@ -185,6 +185,8 @@ function splitRingAtDateline(ring) {
     cur = [[-edge, latD], b];
   }
   parts.push(cur);
+  // 링이 날짜 변경선 교차점이 아닌 점에서 시작하면, 미교차 부분이
+  // 첫/마지막 두 조각으로 나뉘므로 병합 (닫힘 변이 날짜 변경선 세그먼트가 되도록)
   if (parts.length > 2) {
     const first = parts.shift();
     parts[parts.length - 1] = parts[parts.length - 1].concat(first.slice(1));
@@ -207,15 +209,12 @@ function pointInRing(lat, lon, ring) {
 
 function pointInCountry(lat, lon, c) {
   for (const p of c.polys) {
-    let inOuter = false;
-    for (const r of p.outers) {
-      if (pointInRing(lat, lon, r)) { inOuter = true; break; }
-    }
-    if (!inOuter) continue;
-    for (const h of p.holes) {
-      if (pointInRing(lat, lon, h)) return false;
-    }
-    return true;
+    // evenodd XOR(canvas fill과 동일 의미) — 50m 데이터에서 남극은 outer가 남극점 -89.999°
+    // 퇴화 링이고 해안선이 hole이라, inOuter-first 로직으로는 대륙 전체를 안쪽으로 판정 불가
+    let inside = false;
+    for (const r of p.outers) if (pointInRing(lat, lon, r)) inside = !inside;
+    for (const h of p.holes) if (pointInRing(lat, lon, h)) inside = !inside;
+    if (inside) return true;
   }
   return false;
 }
@@ -266,6 +265,7 @@ async function doLoadTerrain() {
     }
   }
   const img = mctx.getImageData(0, 0, MASK_W, MASK_H).data;
+  // alpha 채널로 커버리지 판정 (흰색 fill의 red 채널은 안티앨리어싱 픽셀도 255라 과대계산)
   let land = 0;
   for (let i = 0; i < img.length; i += 4) if (img[i + 3] > 127) land++;
   landRatio = land / (MASK_W * MASK_H);
@@ -541,8 +541,8 @@ function faceLatLon(lat, lon) {
   controls.update();
 }
 window.__pm.face = faceLatLon;
-// 브리프 원문의 `window.__pm.get selected() { ... }`는 JS 문법 오류(객체에 게터 직접 할당 불가)라
-// 동일한 동작(라이브 게터)의 Object.defineProperty로 대체
+// 원안의 `window.__pm.get selected() { ... }`는 JS 문법 오류(개체에 게터 직접 대입 불가)라
+// 동일 동작의 Object.defineProperty 게터로 대체(라이브 게터)
 Object.defineProperty(window.__pm, 'selected', { enumerable: true, get: () => selectedCountry });
 Object.defineProperty(window.__pm, 'hovered', { enumerable: true, get: () => hoverCountry });
 Object.defineProperty(window.__pm, 'hudText', { enumerable: true, get: () => hudStatus.textContent });
