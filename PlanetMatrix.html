@@ -330,6 +330,35 @@ loadCountries()
   .then((lines) => earthGroup.add(lines))
   .catch((err) => console.error('[planet-matrix] 국경 로드 실패:', err));
 
+let hoverPtr = null;
+
+function canvasRect() { return canvas.getBoundingClientRect(); }
+
+function updateHoverFromPointer() {
+  if (!hoverPtr) { clearHighlight(); return; }
+  const ll = hoverScreenToLatLon(hoverPtr.x, hoverPtr.y, canvasRect());
+  if (!ll) { clearHighlight(); canvas.style.cursor = 'grab'; return; }
+  const country = findCountryByLatLon(ll.lat, ll.lon);
+  if (country) {
+    setHighlight(country);
+    canvas.style.cursor = 'pointer';
+  } else {
+    clearHighlight();
+    canvas.style.cursor = 'grab';
+  }
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  hoverPtr = { x: e.clientX, y: e.clientY };
+  updateHoverFromPointer();
+});
+
+canvas.addEventListener('pointerleave', () => {
+  hoverPtr = null;
+  clearHighlight();
+  canvas.style.cursor = 'grab';
+});
+
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -339,6 +368,7 @@ addEventListener('resize', () => {
 function animate() {
   requestAnimationFrame(animate);
   controls.update();
+  updateHoverFromPointer();
   renderer.render(scene, camera);
 }
 animate();
