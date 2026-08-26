@@ -168,6 +168,60 @@ async function loadCountries() {
   return new THREE.LineSegments(geometry, material);
 }
 
+const raycaster = new THREE.Raycaster();
+const pointerNdc = new THREE.Vector2();
+const globeCenterWorld = new THREE.Vector3();
+
+function pointInRing(lat, lon, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1];
+    const xj = ring[j][0], yj = ring[j][1];
+    const intersects = ((yi > lat) !== (yj > lat)) &&
+      (lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi);
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+function pointInPolygon(lat, lon, type, coords) {
+  const polys = type === 'MultiPolygon' ? coords : [coords];
+  for (const poly of polys) {
+    const outer = poly[0];
+    if (pointInRing(lat, lon, outer)) {
+      for (let h = 1; h < poly.length; h++) {
+        if (pointInRing(lat, lon, poly[h])) return false;
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function findCountryByLatLon(lat, lon) {
+  for (const c of countryPolygons) {
+    if (pointInPolygon(lat, lon, c.type, c.polygon)) return c;
+  }
+  return null;
+}
+
+function hoverScreenToLatLon(clientX, clientY, rect) {
+  pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointerNdc, camera);
+  globeCenterWorld.setFromMatrixPosition(earthGroup.matrixWorld);
+  const sphere = new THREE.Sphere(globeCenterWorld, R);
+  const hit = new THREE.Vector3();
+  if (!raycaster.ray.intersectSphere(sphere, hit)) return null;
+  const local = earthGroup.worldToLocal(hit.clone());
+  const lat = 90 - Math.acos(local.y / R) * 180 / Math.PI;
+  const theta = Math.atan2(local.z, -local.x);
+  let lon = theta * 180 / Math.PI - 180;
+  while (lon >= 180) lon -= 360;
+  while (lon < -180) lon += 360;
+  return { lat, lon };
+}
+
 function buildBackgroundParticles() {
   const count = 1400;
   const positions = [];
