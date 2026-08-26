@@ -373,7 +373,178 @@ function stepRain(dt) {
 }
 
 window.__pm.rebuildRain = rebuildRain;
-// --SECTION:highlight--
+// ================= 하이라이트 오버레이 =================
+const hlCanvas = document.createElement('canvas');
+hlCanvas.width = MASK_W;
+hlCanvas.height = MASK_H;
+const hlCtx = hlCanvas.getContext('2d');
+const hlTexture = new THREE.CanvasTexture(hlCanvas);
+hlTexture.colorSpace = THREE.SRGBColorSpace;
+const highlight = new THREE.Mesh(
+  new THREE.SphereGeometry(R * 1.001, 64, 64),
+  new THREE.MeshBasicMaterial({ map: hlTexture, transparent: true, depthWrite: false })
+);
+scene.add(highlight);
+
+function drawPoly(ctx, polys, fillStyle, strokeStyle, lineWidth) {
+  if (fillStyle) {
+    for (const p of polys) {
+      ctx.beginPath();
+      for (const ring of p.outers) ringToPath(ctx, ring, MASK_W, MASK_H);
+      for (const ring of p.holes) ringToPath(ctx, ring, MASK_W, MASK_H);
+      ctx.fillStyle = fillStyle;
+      ctx.fill('evenodd');
+    }
+  }
+  if (strokeStyle) {
+    ctx.beginPath();
+    for (const p of polys) {
+      for (const ring of p.outers) ringToPath(ctx, ring, MASK_W, MASK_H);
+    }
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+  }
+}
+
+function redrawHighlight() {
+  hlCtx.clearRect(0, 0, MASK_W, MASK_H);
+  if (selectedCountry) {
+    drawPoly(hlCtx, selectedCountry.polys, 'rgba(255,224,102,0.30)', '#ffe066', 2);
+  }
+  if (hoverCountry && hoverCountry !== selectedCountry) {
+    drawPoly(hlCtx, hoverCountry.polys, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.9)', 1.5);
+  }
+  hlTexture.needsUpdate = true;
+}
+
+// ================= picking (raycast → 위경도 → 국가) =================
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const pickSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), R);
+
+function pickLatLon(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(ndc, camera);
+  const hit = new THREE.Vector3();
+  if (!raycaster.ray.intersectSphere(pickSphere, hit)) return null;
+  const lat = 90 - Math.acos(THREE.MathUtils.clamp(hit.y / R, -1, 1)) * (180 / Math.PI);
+  let lon = Math.atan2(hit.z, -hit.x) * (180 / Math.PI) - 180;
+  if (lon >= 180) lon -= 360;
+  if (lon < -180) lon += 360;
+  return { lat, lon };
+}
+
+// 위경도 → 화면 픽셀 (테스트·디버그용)
+function screenOfLatLon(lat, lon) {
+  const phi = (lat * Math.PI) / 180;
+  const th = (lon * Math.PI) / 180;
+  const v = new THREE.Vector3(
+    Math.cos(phi) * Math.cos(th),
+    Math.sin(phi),
+    -Math.cos(phi) * Math.sin(th)
+  );
+  const p = v.project(camera);
+  return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight];
+}
+
+// ================= HUD =================
+const hudStatus = document.getElementById('hud-status');
+
+function centroid(country) {
+  let x = 0, y = 0, z = 0;
+  for (const p of country.polys) {
+    for (const r of p.outers) {
+      for (const [lon, lat] of r) {
+        const phi = (lat * Math.PI) / 180;
+        const th = (lon * Math.PI) / 180;
+        x += Math.cos(phi) * Math.cos(th);
+        y += Math.sin(phi);
+        z += Math.cos(phi) * Math.sin(th);
+      }
+    }
+  }
+  const lat = Math.asin(THREE.MathUtils.clamp(y / Math.hypot(x, y, z), -1, 1)) * (180 / Math.PI);
+  const lon = Math.atan2(z, x) * (180 / Math.PI);
+  return { lat, lon };
+}
+
+const fmtLat = (lat) => `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}`;
+const fmtLon = (lon) => `${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'}`;
+
+function updateHud() {
+  if (selectedCountry) {
+    const c = centroid(selectedCountry);
+    hudStatus.textContent = `SELECTED: ${selectedCountry.name} (${fmtLat(c.lat)}, ${fmtLon(c.lon)})`;
+  } else if (hoverCountry) {
+    hudStatus.textContent = hoverCountry.name;
+  } else if (terrainFailed) {
+    hudStatus.textContent = 'ERROR: TERRAIN DATA LOAD FAILED';
+  } else if (terrainReady) {
+    hudStatus.textContent = `TERRAIN READY // LAND ${(landRatio * 100).toFixed(1)}%`;
+  } else {
+    hudStatus.textContent = 'LOADING TERRAIN DATA…';
+  }
+}
+
+// ================= pointer 이벤트 =================
+let downPos = null;
+
+canvas.addEventListener('pointerdown', (e) => {
+  downPos = [e.clientX, e.clientY];
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (!downPos) return;
+  const dx = e.clientX - downPos[0];
+  const dy = e.clientY - downPos[1];
+  downPos = null;
+  if (dx * dx + dy * dy > 25) return; // 드래그는 클릭이 아님
+  const ll = pickLatLon(e.clientX, e.clientY);
+  selectedCountry = ll ? findCountry(ll.lat, ll.lon) : null;
+  redrawHighlight();
+  updateHud();
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const ll = pickLatLon(e.clientX, e.clientY);
+  const c = ll ? findCountry(ll.lat, ll.lon) : null;
+  if (c !== hoverCountry) {
+    hoverCountry = c;
+    canvas.style.cursor = c ? 'pointer' : 'grab';
+    redrawHighlight();
+    updateHud();
+  }
+});
+
+canvas.addEventListener('pointerleave', () => {
+  if (hoverCountry) {
+    hoverCountry = null;
+    canvas.style.cursor = 'grab';
+    redrawHighlight();
+    updateHud();
+  }
+});
+
+window.__pm.freeze = (v) => { controls.autoRotate = !v; };
+window.__pm.screenOfLatLon = screenOfLatLon;
+// camera/controls는 module 스코프라 page eval에서 직접 접근 불가 — face 헬퍼로 노출
+function faceLatLon(lat, lon) {
+  const phi = (lat * Math.PI) / 180;
+  const th = (lon * Math.PI) / 180;
+  const d = camera.position.length();
+  camera.position.set(d * Math.cos(phi) * Math.cos(th), d * Math.sin(phi), -d * Math.cos(phi) * Math.sin(th));
+  camera.lookAt(0, 0, 0);
+  controls.update();
+}
+window.__pm.face = faceLatLon;
+// 브리프 원문의 `window.__pm.get selected() { ... }`는 JS 문법 오류(객체에 게터 직접 할당 불가)라
+// 동일한 동작(라이브 게터)의 Object.defineProperty로 대체
+Object.defineProperty(window.__pm, 'selected', { enumerable: true, get: () => selectedCountry });
+Object.defineProperty(window.__pm, 'hovered', { enumerable: true, get: () => hoverCountry });
+Object.defineProperty(window.__pm, 'hudText', { enumerable: true, get: () => hudStatus.textContent });
 // --SECTION:panel--
 // --SECTION:boot-end--
 
