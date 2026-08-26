@@ -84,9 +84,9 @@ function buildParticleGlobe() {
     color: 0x0ff8c0,
     size: 0.02,
     transparent: true,
-    opacity: 0.75,
+    opacity: 0.85,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
   const points = new THREE.Points(geometry, material);
   earthGroup.add(points);
