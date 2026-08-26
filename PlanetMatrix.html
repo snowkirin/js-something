@@ -227,42 +227,53 @@ scene.add(highlightGroup);
 highlightGroup.visible = false;
 let currentHover = null;
 
-function addFanMeshForRing(ringVecs, target, color) {
-  if (ringVecs.length < 3) return;
-  const pos = [];
-  for (let i = 1; i < ringVecs.length - 1; i++) {
-    pos.push(ringVecs[0].x, ringVecs[0].y, ringVecs[0].z);
-    pos.push(ringVecs[i].x, ringVecs[i].y, ringVecs[i].z);
-    pos.push(ringVecs[i + 1].x, ringVecs[i + 1].y, ringVecs[i + 1].z);
+function sampleCountryPoints(country, radius, spacing) {
+  let minLon = 180, maxLon = -180, minLat = 90, maxLat = -90;
+  const rawPolys = country.type === 'MultiPolygon' ? country.polygon : [country.polygon];
+  for (const poly of rawPolys) {
+    for (const ring of poly) {
+      for (const [lon, lat] of ring) {
+        if (lon < minLon) minLon = lon;
+        if (lon > maxLon) maxLon = lon;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+      }
+    }
   }
-  const geom = new THREE.BufferGeometry();
-  geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geom.computeVertexNormals();
-  const mat = new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity: 0.35,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  target.add(new THREE.Mesh(geom, mat));
+  const points = [];
+  for (let lat = minLat; lat <= maxLat; lat += spacing) {
+    for (let lon = minLon; lon <= maxLon; ) {
+      const lonStep = spacing / Math.max(0.05, Math.cos(lat * Math.PI / 180));
+      if (pointInPolygon(lat, lon, country.type, country.polygon)) {
+        const v = latLonToVec3(lat, lon, radius);
+        points.push(v.x, v.y, v.z);
+      }
+      if (lonStep <= 0) break;
+      lon += lonStep;
+    }
+  }
+  return points;
 }
 
 function createHighlight(country) {
   highlightGroup.clear();
   const fillRadius = R * 1.012;
   const lineRadius = R * 1.02;
+
+  const positions = sampleCountryPoints(country, fillRadius, 0.5);
+  const fillGeom = new THREE.BufferGeometry();
+  fillGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const fillMat = new THREE.PointsMaterial({
+    color: 0xffe066,
+    size: 0.05,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  highlightGroup.add(new THREE.Points(fillGeom, fillMat));
+
   const polys = country.type === 'MultiPolygon' ? country.polygon : [country.polygon];
-
-  const fillGroup = new THREE.Group();
-  for (const poly of polys) {
-    for (const ring of poly) {
-      addFanMeshForRing(geoRingToVec3s(ring, fillRadius), fillGroup, 0xffe066);
-    }
-  }
-  highlightGroup.add(fillGroup);
-
   const linePos = [];
   for (const poly of polys) {
     for (const ring of poly) {
