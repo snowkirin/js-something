@@ -46,6 +46,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { feature } from 'https://cdn.jsdelivr.net/npm/topojson-client@3/+esm';
 
 const canvas = document.getElementById('scene');
 const scene = new THREE.Scene();
@@ -105,6 +106,62 @@ function latLonToVec3(lat, lon, radius) {
 }
 
 buildParticleGlobe();
+
+function geoRingToVec3s(ring, radius) {
+  const vecs = [];
+  for (const [lon, lat] of ring) {
+    vecs.push(latLonToVec3(lat, lon, radius));
+  }
+  const first = vecs[0];
+  const last = vecs[vecs.length - 1];
+  if (!first.equals(last)) {
+    vecs.push(first.clone());
+  }
+  return vecs;
+}
+
+function ringToSegmentPositions(ringVecs, out) {
+  for (let i = 0; i < ringVecs.length - 1; i++) {
+    const a = ringVecs[i];
+    const b = ringVecs[i + 1];
+    out.push(a.x, a.y, a.z, b.x, b.y, b.z);
+  }
+}
+
+async function loadCountries() {
+  const url = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json';
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`국경 데이터 로드 실패: ${res.status} ${url}`);
+  }
+  const topo = await res.json();
+  const geo = feature(topo, topo.objects.countries);
+  const positions = [];
+  const BORDER_RADIUS = R * 1.006;
+  for (const f of geo.features) {
+    const g = f.geometry;
+    if (!g) continue;
+    if (g.type === 'Polygon') {
+      for (const ring of g.coordinates) {
+        ringToSegmentPositions(geoRingToVec3s(ring, BORDER_RADIUS), positions);
+      }
+    } else if (g.type === 'MultiPolygon') {
+      for (const poly of g.coordinates) {
+        for (const ring of poly) {
+          ringToSegmentPositions(geoRingToVec3s(ring, BORDER_RADIUS), positions);
+        }
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const material = new THREE.LineBasicMaterial({ color: 0x00ffd0 });
+  return new THREE.LineSegments(geometry, material);
+}
+
+loadCountries()
+  .then((lines) => earthGroup.add(lines))
+  .catch((err) => console.error('[planet-matrix] 국경 로드 실패:', err));
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
