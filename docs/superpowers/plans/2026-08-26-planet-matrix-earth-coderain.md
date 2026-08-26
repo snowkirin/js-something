@@ -244,7 +244,7 @@ git commit -m "feat: scaffold Planet Matrix scene (ocean sphere, stars, controls
 // canvas 좌표: x = (lon+180)/360*W, y = (90-lat)/180*H (y=0이 북극)
 function ringToPath(ctx, ring, W, H) {
   for (let i = 0; i < ring.length; i++) {
-    const [lon, lat] = ring;
+    const [lon, lat] = ring[i];
     const x = ((lon + 180) / 360) * W;
     const y = ((90 - lat) / 180) * H;
     if (i === 0) ctx.moveTo(x, y);
@@ -277,6 +277,12 @@ function splitRingAtDateline(ring) {
     cur = [[-edge, latD], b];
   }
   parts.push(cur);
+  // 링이 날짜 변경선 교차점이 아닌 점에서 시작하면, 미교차 부분이
+  // 첫/마지막 두 조각으로 나뉘므로 병합 (닫힘 변이 날짜 변경선 세그먼트가 되도록)
+  if (parts.length > 2) {
+    const first = parts.shift();
+    parts[parts.length - 1] = parts[parts.length - 1].concat(first.slice(1));
+  }
   return parts.filter((p) => p.length >= 3);
 }
 
@@ -354,8 +360,9 @@ async function doLoadTerrain() {
     }
   }
   const img = mctx.getImageData(0, 0, MASK_W, MASK_H).data;
+  // alpha 채널로 커버리지 판정 (흰색 fill의 red 채널은 안티앨리어싱 픽셀도 255라 과대계산)
   let land = 0;
-  for (let i = 0; i < img.length; i += 4) if (img[i] > 127) land++;
+  for (let i = 0; i < img.length; i += 4) if (img[i + 3] > 127) land++;
   landRatio = land / (MASK_W * MASK_H);
   maskData = img;
   terrainReady = true;
@@ -395,10 +402,10 @@ Expected:
 - 콘솔에 `[planet-matrix] countries=2xx land=2x.x%` — land 비율이 **27~31%** 구간에 있어야 정상(지구 육지 비율 29.2%). 벗어나면 마스크 투영·분할 버그.
 - 국명 판정:
   ```bash
-  orca eval --expression "JSON.stringify({jp: window.__pm.findCountry(35.6, 139.7)?.name, au: window.__pm.findCountry(-33.8, 151.2)?.name, ru: window.__pm.findCountry(60, 178)?.name, br: window.__pm.findCountry(-15, -50)?.name, oc: window.__pm.findCountry(0, -150)?.name})" --json
+  orca eval --expression "JSON.stringify({jp: window.__pm.findCountry(35.6, 139.7)?.name ?? null, au: window.__pm.findCountry(-33.8, 151.2)?.name ?? null, ru: window.__pm.findCountry(63, 178)?.name ?? null, ruE: window.__pm.findCountry(65, -174)?.name ?? null, br: window.__pm.findCountry(-15, -50)?.name ?? null, oc: window.__pm.findCountry(0, -150)?.name ?? null})" --json
   ```
-  Expected: `jp="Japan", au="Australia", ru="Russia" (날짜 변경선 동측!), br="Brazil", oc=null` (대양)
-  (world-atlas 명명 차이로 `South Korea` 계열 이름이 달라 보여도 위 5건만 기준으로 한다)
+  Expected: `jp="Japan", au="Australia", ru="Russia" (날짜 변경선 서측 육지), ruE="Russia" (날짜 변경선 동측 돌출부), br="Brazil", oc=null` (대양)
+  (참고: `(60,178)`은 베링 해라서 Russia 기대 불가 — 58~62°N에서 러시아 최동쪽 육지는 174.8°E. world-atlas 명칭은 `United States of America` 등 NE 원문 그대로)
 
 - [ ] **Step 4: 커밋**
 
@@ -454,7 +461,8 @@ function maskAt(col, row) {
   if (!maskData) return false;
   const mx = Math.min(MASK_W - 1, (col * glyphSize * 0.5) | 0);
   const my = Math.min(MASK_H - 1, (row * glyphSize * 0.5) | 0);
-  return maskData[(my * MASK_W + mx) * 4] > 127;
+  // alpha 채널 (landRatio와 동일한 커버리지 기준)
+  return maskData[(my * MASK_W + mx) * 4 + 3] > 127;
 }
 
 function drawGlyph(col, row) {
@@ -935,7 +943,7 @@ orca screenshot --json
 체크리스트(스펙 "검증" 섹션과 동일):
 1. 북극 상단, 그린란드·남극 위치 정상, 날짜 변경선 seam 아티팩트 없음(카메라를 경도 180° 부근으로 돌려 러시아 극동·알래스카 경계 확인)
 2. 대륙=선명한 초록 레인, 대양=희미 — 대륙 윤곽 식별 가능
-3. hover 정확성: 러시아(60, 178), 인도네시아(-2, 118), 나미비아(-20, 18), 일본(35.6, 139.7) — `window.__pm.freeze(true)` + `screenOfLatLon` + 합성 pointermove로 각각 `hovered.name` 확인
+3. hover 정확성: 러시아(63, 178), 인도네시아(-2, 118), 나미비아(-20, 18), 일본(35.6, 139.7) — `window.__pm.freeze(true)` + `screenOfLatLon` + 합성 pointermove로 각각 `hovered.name` 확인
 4. click 선택/해제 동작 (Task 4 Step 3와 동일 절차)
 5. 패널 6개 컨트롤 모두 동작 (Task 5 Step 4와 동일 절차)
 6. 콘솔 에러 0건
