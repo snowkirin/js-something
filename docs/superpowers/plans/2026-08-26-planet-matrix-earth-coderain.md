@@ -235,7 +235,7 @@ git commit -m "feat: scaffold Planet Matrix scene (ocean sphere, stars, controls
 
 **Interfaces:**
 - Consumes: Task 1의 `MASK_W, MASK_H, maskData, countries, terrainReady, terrainFailed, landRatio`, `window.__pm`.
-- Produces: `ringToPath(ctx, ring, W, H)`, `splitRingAtDateline(ring) → ring[]`, `pointInRing(lat, lon, ring) → bool`, `pointInCountry(lat, lon, country) → bool`, `findCountry(lat, lon) → country|null`, `loadTerrain() → Promise` (메모이즈, 실패 시 메모 해제), `window.__pm.loadTerrain`, `window.__pm.findCountry`. 국가 객체 형식: `{ id, name, polys: [{ outers: [ring], holes: [ring] }] }`, ring = `[[lon, lat], ...]` (닫힘, first==last, 날짜 변경선 미교차).
+- Produces: `ringToPath(ctx, ring, W, H)`, `splitRingAtDateline(ring) → ring[]`, `pointInRing(lat, lon, ring) → bool`, `pointInCountry(lat, lon, country) → bool`, `findCountry(lat, lon) → country|null`, `loadTerrain() → Promise` (메모이즈, 실패 시 메모 해제), `window.__pm.loadTerrain`, `window.__pm.findCountry`. 국가 객체 형식: `{ id, name, polys: [{ outers: [ring], holes: [ring] }] }`, ring = `[[lon, lat], ...]` (날짜 변경선 미교차. 원본 링은 first==last, 분할 조각은 open — 닫힘 변은 canvas closePath와 PIP의 암시적 닫힘 변으로 처리, 분할 조각의 닫힘 변은 날짜 변경선 세그먼트).
 
 - [ ] **Step 1: `// --SECTION:terrain--` 마커를 아래 코드로 교체**
 
