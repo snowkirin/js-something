@@ -200,7 +200,7 @@ async function loadCountries() {
     transparent: true,
     opacity: 0.95,
     blending: THREE.NormalBlending,
-    depthWrite: false,
+    depthWrite: true,
   });
   return new THREE.LineSegments(geometry, material);
 }
@@ -304,9 +304,9 @@ function createHighlight(country) {
     color: 0xffe066,
     size: 0.05,
     transparent: true,
-    opacity: 0.9,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    opacity: 0.85,
+    depthWrite: true,
+    blending: THREE.NormalBlending,
   });
   highlightGroup.add(new THREE.Points(fillGeom, fillMat));
 
@@ -322,9 +322,9 @@ function createHighlight(country) {
   const lineMat = new THREE.LineBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 1,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    opacity: 0.9,
+    depthWrite: true,
+    blending: THREE.NormalBlending,
   });
   highlightGroup.add(new THREE.LineSegments(lineGeom, lineMat));
 }
