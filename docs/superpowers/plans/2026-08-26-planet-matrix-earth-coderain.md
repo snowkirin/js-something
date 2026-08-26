@@ -493,6 +493,7 @@ function stepRain(dt) {
     if (st.y > rows) {
       // 남극(캔버스 하단) 도달: 속도·시작 위치 랜덤화 후 재시작 (스펙 규칙)
       st.y = -Math.random() * rows * 0.5;
+      st.speed = 0.6 + Math.random() * 0.9;
       st.last = Math.floor(st.y);
       continue;
     }
@@ -526,11 +527,12 @@ Expected: `SYNTAX_OK`
 ```bash
 orca goto --url "file:///Users/jinsoo/workspace/js-something/PlanetMatrix.html" --json
 orca wait --load networkidle --json
-orca eval --expression "window.__pm.loadTerrain().then(() => 'ready').catch(e => 'ERR:' + e.message)" --json
-orca eval --expression "new Promise(r => setTimeout(() => r('waited'), 3000))" --json
+orca eval --expression "window.__pm.rebuildRain(); window.__pm.loadTerrain().then(() => 'ready').catch(e => 'ERR:' + e.message)" --json
+orca eval --expression "new Promise(r => setTimeout(() => r('waited'), 15000))" --json
 orca screenshot --json
 orca console --limit 50 --json
 ```
+(참고: 부트 시퀀스의 `rebuildRain()` 호출은 Task 5이므로 이 단계에서는 eval로 직접 호출. 첫 글리프가 화면에 도달하는 데 10~23초가 걸리므로 3초 대기로는 정상 상태를 찍을 수 없다 — 15초 대기.)
 
 Expected:
 - eval `'ready'` (마스크 로드 완료)
@@ -936,9 +938,11 @@ git commit -m "feat: wire control panel (rotation, rain, glyph, stars, pause)"
 ```bash
 orca goto --url "file:///Users/jinsoo/workspace/js-something/PlanetMatrix.html" --json
 orca wait --load networkidle --json
+orca eval --expression "new Promise(r => setTimeout(() => r('steady'), 15000))" --json
 orca console --limit 100 --json
 orca screenshot --json
 ```
+(스크린샷 전에 15초 대기 — 레인 정상 상태 도달 필요, Task 3 참고와 동일 이유)
 
 체크리스트(스펙 "검증" 섹션과 동일):
 1. 북극 상단, 그린란드·남극 위치 정상, 날짜 변경선 seam 아티팩트 없음(카메라를 경도 180° 부근으로 돌려 러시아 극동·알래스카 경계 확인)
