@@ -555,7 +555,7 @@ git commit -m "feat: add matrix code-rain engine with land/ocean brightness mask
 
 **Interfaces:**
 - Consumes: Task 1의 `canvas, camera, scene, R, MASK_W, MASK_H, hoverCountry, selectedCountry, terrainReady, terrainFailed, landRatio`, Task 2의 `countries, findCountry`.
-- Produces: `hlCanvas, hlCtx, hlTexture, highlight`, `drawPoly(ctx, polys, fillStyle, strokeStyle, lineWidth)`, `redrawHighlight()`, `pickLatLon(clientX, clientY) → {lat, lon}|null`, `centroid(country) → {lat, lon}`, `updateHud()`, pointer 이벤트 바인딩, `window.__pm.freeze(v)`, `window.__pm.screenOfLatLon(lat, lon) → [x, y]`, `window.__pm.selected`, `window.__pm.hovered`, `window.__pm.hudText`.
+- Produces: `hlCanvas, hlCtx, hlTexture, highlight`, `drawPoly(ctx, polys, fillStyle, strokeStyle, lineWidth)`, `redrawHighlight()`, `pickLatLon(clientX, clientY) → {lat, lon}|null`, `centroid(country) → {lat, lon}`, `faceLatLon(lat, lon)`, `updateHud()`, pointer 이벤트 바인딩, `window.__pm.freeze(v)`, `window.__pm.face(lat, lon)`, `window.__pm.screenOfLatLon(lat, lon) → [x, y]`, `window.__pm.selected`, `window.__pm.hovered`, `window.__pm.hudText`.
 
 - [ ] **Step 1: `// --SECTION:highlight--` 마커를 아래 코드로 교체**
 
@@ -717,6 +717,16 @@ canvas.addEventListener('pointerleave', () => {
 
 window.__pm.freeze = (v) => { controls.autoRotate = !v; };
 window.__pm.screenOfLatLon = screenOfLatLon;
+// camera/controls는 module 스코프라 page eval에서 직접 접근 불가 — face 헬퍼로 노출
+function faceLatLon(lat, lon) {
+  const phi = (lat * Math.PI) / 180;
+  const th = (lon * Math.PI) / 180;
+  const d = camera.position.length();
+  camera.position.set(d * Math.cos(phi) * Math.cos(th), d * Math.sin(phi), -d * Math.cos(phi) * Math.sin(th));
+  camera.lookAt(0, 0, 0);
+  controls.update();
+}
+window.__pm.face = faceLatLon;
 window.__pm.get selected() { return selectedCountry; }
 window.__pm.get hovered() { return hoverCountry; }
 window.__pm.get hudText() { return hudStatus.textContent; }
@@ -740,11 +750,7 @@ orca eval --expression "window.__pm.loadTerrain().then(() => 'ready')" --json
 ```bash
 orca eval --expression "
 (() => {
-  const lat = 35.6, lon = 139.7;
-  const phi = lat * Math.PI / 180, th = lon * Math.PI / 180;
-  camera.position.set(3.2 * Math.cos(phi) * Math.cos(th), 3.2 * Math.sin(phi), -3.2 * Math.cos(phi) * Math.sin(th));
-  camera.lookAt(0, 0, 0);
-  controls.update();
+  window.__pm.face(35.6, 139.7);
   window.__pm.freeze(true);
   return 'camera facing tokyo';
 })()" --json
