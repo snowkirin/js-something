@@ -66,6 +66,35 @@ controls.enablePan = false;
 controls.minDistance = 1.5;
 controls.maxDistance = 8;
 
+const R = 1;
+
+const earthGroup = new THREE.Group();
+scene.add(earthGroup);
+
+function buildParticleGlobe() {
+  const latStride = 2;
+  const lonStride = 3;
+  const positions = [];
+  for (let lat = -80; lat <= 80; lat += latStride) {
+    for (let lon = -180; lon < 180; lon += lonStride) {
+      const v = latLonToVec3(lat, lon, R);
+      positions.push(v.x, v.y, v.z);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const material = new THREE.PointsMaterial({
+    color: 0x0ff8c0,
+    size: 0.012,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const points = new THREE.Points(geometry, material);
+  earthGroup.add(points);
+}
+
 function latLonToVec3(lat, lon, radius) {
   const phi = (90 - lat) * Math.PI / 180;
   const theta = (lon + 180) * Math.PI / 180;
@@ -74,6 +103,8 @@ function latLonToVec3(lat, lon, radius) {
   const y = radius * Math.cos(phi);
   return new THREE.Vector3(x, y, z);
 }
+
+buildParticleGlobe();
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
