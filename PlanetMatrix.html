@@ -76,6 +76,7 @@ let rotSpeed = 0.8;
 let rotDir = 1;
 let rainSpeed = 1;
 let paused = false;
+let frozen = false;       // 테스트용 회전 고정 플래그 (Task 4 __pm.freeze)
 let maskData = null;      // Uint8ClampedArray(RGBA), 준비 전 null
 let countries = [];
 let hoverCountry = null;
@@ -141,7 +142,7 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-  controls.autoRotate = !paused;
+  controls.autoRotate = !paused && !frozen;
   controls.update();
   if (!paused) stepRain(dt);
   renderer.render(scene, camera);
@@ -528,7 +529,7 @@ canvas.addEventListener('pointerleave', () => {
   }
 });
 
-window.__pm.freeze = (v) => { controls.autoRotate = !v; };
+window.__pm.freeze = (v) => { frozen = !!v; };
 window.__pm.screenOfLatLon = screenOfLatLon;
 // camera/controls는 module 스코프라 page eval에서 직접 접근 불가 — face 헬퍼로 노출
 function faceLatLon(lat, lon) {
