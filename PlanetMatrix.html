@@ -128,6 +128,8 @@ function ringToSegmentPositions(ringVecs, out) {
   }
 }
 
+const countryPolygons = [];
+
 async function loadCountries() {
   const url = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json';
   const res = await fetch(url);
@@ -141,6 +143,7 @@ async function loadCountries() {
   for (const f of geo.features) {
     const g = f.geometry;
     if (!g) continue;
+    countryPolygons.push({ id: f.id, name: f.properties && f.properties.name, polygon: g.coordinates, type: g.type });
     if (g.type === 'Polygon') {
       for (const ring of g.coordinates) {
         ringToSegmentPositions(geoRingToVec3s(ring, BORDER_RADIUS), positions);
