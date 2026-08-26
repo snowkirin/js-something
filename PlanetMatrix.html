@@ -76,20 +76,65 @@ function buildParticleGlobe() {
   const spacing = 0.8;
   const positions = [];
   for (const c of countryPolygons) {
-    positions.push(...sampleCountryPoints(c, R, spacing));
+    positions.push(...sampleCountryPoints(c, R * 1.03, spacing));
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   const material = new THREE.PointsMaterial({
     color: 0x0ff8c0,
-    size: 0.012,
+    size: 0.02,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.75,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
   const points = new THREE.Points(geometry, material);
   earthGroup.add(points);
+}
+
+function buildOcean() {
+  const geometry = new THREE.SphereGeometry(R, 48, 48);
+  const material = new THREE.MeshBasicMaterial({
+    color: 0x0a2a4a,
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+  });
+  const ocean = new THREE.Mesh(geometry, material);
+  earthGroup.add(ocean);
+}
+
+function addRingFan(ringVecs, out) {
+  if (ringVecs.length < 3) return;
+  for (let i = 1; i < ringVecs.length - 1; i++) {
+    out.push(ringVecs[0].x, ringVecs[0].y, ringVecs[0].z);
+    out.push(ringVecs[i].x, ringVecs[i].y, ringVecs[i].z);
+    out.push(ringVecs[i + 1].x, ringVecs[i + 1].y, ringVecs[i + 1].z);
+  }
+}
+
+function buildLandFill() {
+  const landRadius = R * 1.003;
+  const pos = [];
+  for (const c of countryPolygons) {
+    const polys = c.type === 'MultiPolygon' ? c.polygon : [c.polygon];
+    for (const poly of polys) {
+      for (const ring of poly) {
+        addRingFan(geoRingToVec3s(ring, landRadius), pos);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const material = new THREE.MeshBasicMaterial({
+    color: 0x2fbfbf,
+    transparent: true,
+    opacity: 0.4,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const land = new THREE.Mesh(geometry, material);
+  earthGroup.add(land);
 }
 
 function latLonToVec3(lat, lon, radius) {
@@ -335,6 +380,8 @@ buildBackgroundParticles();
 loadCountries()
   .then((lines) => {
     earthGroup.add(lines);
+    buildOcean();
+    buildLandFill();
     buildParticleGlobe();
   })
   .catch((err) => console.error('[planet-matrix] 국경 로드 실패:', err));
