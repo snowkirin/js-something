@@ -137,7 +137,6 @@ addEventListener('resize', () => {
 
 // ================= 부트 =================
 window.__pm = {};
-let stepRain = () => {};
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
@@ -287,7 +286,92 @@ function loadTerrain() {
 window.__pm.loadTerrain = loadTerrain;
 window.__pm.findCountry = findCountry;
 
-// --SECTION:rain--
+// ================= 매트릭스 코드리인 엔진 (2D 캔버스 → CanvasTexture) =================
+const rainCanvas = document.createElement('canvas');
+rainCanvas.width = RAIN_W;
+rainCanvas.height = RAIN_H;
+const rainCtx = rainCanvas.getContext('2d');
+const rainTexture = new THREE.CanvasTexture(rainCanvas);
+rainTexture.colorSpace = THREE.SRGBColorSpace;
+const rainMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(R, 64, 64),
+  new THREE.MeshBasicMaterial({ map: rainTexture, transparent: true })
+);
+scene.add(rainMesh);
+
+let cols = 0;
+let rows = 0;
+let colState = [];
+
+function rebuildRain() {
+  cols = Math.floor(RAIN_W / glyphSize);
+  rows = Math.ceil(RAIN_H / glyphSize);
+  colState = new Array(cols);
+  for (let c = 0; c < cols; c++) {
+    const y = -Math.random() * rows * 2;
+    colState[c] = { y, last: Math.floor(y), speed: 0.6 + Math.random() * 0.9 };
+  }
+  rainCtx.clearRect(0, 0, RAIN_W, RAIN_H);
+  window.__pm.rain = { cols, rows, glyphSize };
+}
+
+function maskAt(col, row) {
+  if (!maskData) return false;
+  const mx = Math.min(MASK_W - 1, (col * glyphSize * 0.5) | 0);
+  const my = Math.min(MASK_H - 1, (row * glyphSize * 0.5) | 0);
+  // alpha 채널 (landRatio와 동일한 커버리지 기준)
+  return maskData[(my * MASK_W + mx) * 4 + 3] > 127;
+}
+
+function drawGlyph(col, row) {
+  const x = col * glyphSize + 1;
+  const y = row * glyphSize;
+  const ch = GLYPHS[(Math.random() * GLYPHS.length) | 0];
+  if (maskAt(col, row)) {
+    rainCtx.fillStyle = '#00ff41';
+    rainCtx.fillText(ch, x, y);
+  } else if (Math.random() < OCEAN_SPARSE) {
+    rainCtx.fillStyle = 'rgba(28,120,92,0.4)';
+    rainCtx.fillText(ch, x, y);
+  }
+}
+
+function stepRain(dt) {
+  // 잔상 페이드 (투명도를 낮추므로 오션 베이스 구가 아래에서 비친다)
+  rainCtx.globalCompositeOperation = 'destination-out';
+  rainCtx.fillStyle = `rgba(0,0,0,${FADE_ALPHA})`;
+  rainCtx.fillRect(0, 0, RAIN_W, RAIN_H);
+  rainCtx.globalCompositeOperation = 'source-over';
+  rainCtx.font = `${glyphSize - 2}px "Hiragino Sans", "Noto Sans JP", monospace`;
+  rainCtx.textBaseline = 'top';
+  const base = (RAIN_PX_PER_SEC * rainSpeed * dt) / glyphSize;
+  for (let c = 0; c < cols; c++) {
+    const st = colState[c];
+    st.y += base * st.speed;
+    if (st.y > rows) {
+      // 남극(캔버스 하단) 도달: 속도·시작 위치 랜덤화 후 재시작 (스펙 규칙)
+      st.y = -Math.random() * rows * 0.5;
+      st.last = Math.floor(st.y);
+      continue;
+    }
+    const target = Math.floor(st.y);
+    while (st.last < target) {
+      st.last++;
+      drawGlyph(c, ((st.last % rows) + rows) % rows);
+    }
+    // 헤드 재점등 (육지만, 흰색)
+    if (st.last >= 0) {
+      const hr = ((st.last % rows) + rows) % rows;
+      if (maskAt(c, hr)) {
+        rainCtx.fillStyle = '#eaffea';
+        rainCtx.fillText(GLYPHS[(Math.random() * GLYPHS.length) | 0], c * glyphSize + 1, hr * glyphSize);
+      }
+    }
+  }
+  rainTexture.needsUpdate = true;
+}
+
+window.__pm.rebuildRain = rebuildRain;
 // --SECTION:highlight--
 // --SECTION:panel--
 // --SECTION:boot-end--
