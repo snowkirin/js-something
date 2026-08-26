@@ -351,6 +351,7 @@ function stepRain(dt) {
     if (st.y > rows) {
       // 남극(캔버스 하단) 도달: 속도·시작 위치 랜덤화 후 재시작 (스펙 규칙)
       st.y = -Math.random() * rows * 0.5;
+      st.speed = 0.6 + Math.random() * 0.9;
       st.last = Math.floor(st.y);
       continue;
     }
