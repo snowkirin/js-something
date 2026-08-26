@@ -222,6 +222,82 @@ function hoverScreenToLatLon(clientX, clientY, rect) {
   return { lat, lon };
 }
 
+const highlightGroup = new THREE.Group();
+scene.add(highlightGroup);
+highlightGroup.visible = false;
+let currentHover = null;
+
+function addFanMeshForRing(ringVecs, target, color) {
+  if (ringVecs.length < 3) return;
+  const pos = [];
+  for (let i = 1; i < ringVecs.length - 1; i++) {
+    pos.push(ringVecs[0].x, ringVecs[0].y, ringVecs[0].z);
+    pos.push(ringVecs[i].x, ringVecs[i].y, ringVecs[i].z);
+    pos.push(ringVecs[i + 1].x, ringVecs[i + 1].y, ringVecs[i + 1].z);
+  }
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geom.computeVertexNormals();
+  const mat = new THREE.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.35,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  target.add(new THREE.Mesh(geom, mat));
+}
+
+function createHighlight(country) {
+  highlightGroup.clear();
+  const fillRadius = R * 1.012;
+  const lineRadius = R * 1.02;
+  const polys = country.type === 'MultiPolygon' ? country.polygon : [country.polygon];
+
+  const fillGroup = new THREE.Group();
+  for (const poly of polys) {
+    for (const ring of poly) {
+      addFanMeshForRing(geoRingToVec3s(ring, fillRadius), fillGroup, 0xffe066);
+    }
+  }
+  highlightGroup.add(fillGroup);
+
+  const linePos = [];
+  for (const poly of polys) {
+    for (const ring of poly) {
+      ringToSegmentPositions(geoRingToVec3s(ring, lineRadius), linePos);
+    }
+  }
+  const lineGeom = new THREE.BufferGeometry();
+  lineGeom.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3));
+  const lineMat = new THREE.LineBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 1,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  highlightGroup.add(new THREE.LineSegments(lineGeom, lineMat));
+}
+
+function setHighlight(country) {
+  if (country === currentHover) return;
+  currentHover = country;
+  if (!country) {
+    highlightGroup.visible = false;
+    return;
+  }
+  createHighlight(country);
+  highlightGroup.visible = true;
+}
+
+function clearHighlight() {
+  if (currentHover === null) return;
+  currentHover = null;
+  highlightGroup.visible = false;
+}
+
 function buildBackgroundParticles() {
   const count = 1400;
   const positions = [];
