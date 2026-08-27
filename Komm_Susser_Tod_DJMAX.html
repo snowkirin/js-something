@@ -181,7 +181,7 @@ function chordRoot(name){
 }
 function chordTones(name){   // 브라스 스탭용 화음 톤
   const root=chordRoot(name);
-  const third = /m[^a]/.test(name)&&!/maj/.test(name) ? 3 : 4;
+  const third = /m/.test(name)&&!/maj/.test(name) ? 3 : 4;
   const has7 = /7|9/.test(name);
   return [root+12, root+12+third, root+12+7, ...(has7?[root+12+10]:[])];
 }
@@ -194,10 +194,11 @@ function playChordAccent(ev, t){
 }
 function duckPad(t){
   for (const k of ['pad','choir','arp']){
-    const g = voiceGains[k]; if(!g) continue;
+    const g = voiceGains[k], base = VOICE_AUDIO[k] && VOICE_AUDIO[k].gain;
+    if(!g || base==null) continue;
     g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t);
-    g.gain.linearRampToValueAtTime(0.4, t+0.02);
-    g.gain.linearRampToValueAtTime(1.0, t+0.22);
+    g.gain.linearRampToValueAtTime(base*0.4, t+0.02);
+    g.gain.linearRampToValueAtTime(base, t+0.22);
   }
 }
 function scheduleEvent(ev, t){
