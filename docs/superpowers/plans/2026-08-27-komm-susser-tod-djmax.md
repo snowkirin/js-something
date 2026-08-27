@@ -75,21 +75,23 @@ class TestStaffAndPitch(unittest.TestCase):
         self.assertEqual(y_to_steps(602.8, (620.4, 602.8)), 8)   # 최하선
 
     def test_steps_to_midi_treble_top_is_F5(self):
-        self.assertEqual(steps_to_midi(0, 'treble', KEY_ALTERS, None), 77)   # F5
-        self.assertEqual(steps_to_midi(8, 'treble', KEY_ALTERS, None), 69)   # 최하선 A4
+        self.assertEqual(steps_to_midi(0, 'treble', KEY_ALTERS, None), 77)   # F5 (최상선)
+        self.assertEqual(steps_to_midi(8, 'treble', KEY_ALTERS, None), 64)   # 최하선 E4
 
     def test_steps_to_midi_bass_top_is_A3(self):
         self.assertEqual(steps_to_midi(0, 'bass', KEY_ALTERS, None), 57)     # A3
+        self.assertEqual(steps_to_midi(8, 'bass', KEY_ALTERS, None), 43)     # 최하선 G2
 
     def test_key_signature_flats_B_and_E(self):
-        # treble 최하선 A4에서 1스텝 위 = B4 → B♭장조에서 70
-        self.assertEqual(steps_to_midi(7, 'treble', KEY_ALTERS, None), 70)
-        # E5(2스텝 위 4스텝 아래 등)도 플랫: top+(-3)스텝 = A5 위 G5? → 5스텝 아래는 E5
-        self.assertEqual(steps_to_midi(-2, 'treble', KEY_ALTERS, None), 75)  # E♭5
+        # treble: 4스텝 아래 = B4 → B♭장조에서 70
+        self.assertEqual(steps_to_midi(4, 'treble', KEY_ALTERS, None), 70)
+        # treble: 1스텝 아래 = E5 → B♭장조에서 E♭5 = 75
+        self.assertEqual(steps_to_midi(1, 'treble', KEY_ALTERS, None), 75)
 
     def test_accidental_overrides_key(self):
-        self.assertEqual(steps_to_midi(7, 'treble', KEY_ALTERS, 0), 71)      # B 나츄럴
-        self.assertEqual(steps_to_midi(-2, 'treble', KEY_ALTERS, -1), 74)    # E 더블플랫 아님, E♭(이중 반영 X)
+        self.assertEqual(steps_to_midi(4, 'treble', KEY_ALTERS, 0), 71)      # B 나츄럴
+        self.assertEqual(steps_to_midi(4, 'treble', KEY_ALTERS, 1), 72)      # B 샤프
+        self.assertEqual(steps_to_midi(1, 'treble', KEY_ALTERS, 0), 76)      # E 나츄럴
 ```
 
 - [ ] **Step 2: 테스트 실패 확인**
@@ -157,17 +159,14 @@ def y_to_steps(y, staff):
     return round((staff[0] - y) / (staff_step(staff) / 2.0))
 
 def steps_to_midi(steps, clef, key_alters, alter):
-    """스태프 위치→MIDI. alter: None(조표만), -1(b), 0(n), 1(#)"""
+    """스태프 위치→MIDI. steps: 0=최상선, 아래로 +1. alter: None(조표만), -1(b), 0(n), 1(#)"""
     letter_i, octave, ref_midi = CLEF_REF[clef]
-    dn = octave * 7 + letter_i + steps                # 절대 다이어토닉 번호
+    dn = octave * 7 + letter_i - steps                # +steps는 아래 방향이므로 뺀다
     letter = DIATONIC[dn % 7]
     o = dn // 7
     semis = LETTER_SEMITONE[letter]
     semis += key_alters.get(letter, 0) if alter is None else alter
     midi = (o + 1) * 12 + semis
-    if abs(midi - ref_midi) > 40:                     # 옥타브 보정 (ref 대비 큰 괴리 방지)
-        while midi - ref_midi > 40: midi -= 12
-        while ref_midi - midi > 40: midi += 12
     return midi
 
 def walk(obj):
