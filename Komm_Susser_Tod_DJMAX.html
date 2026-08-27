@@ -2,6 +2,7 @@
 <title>Komm, süsser Tod — DJMAX Style</title>
 <style>/* Task 8에서 채움 */ body{margin:0;background:#000;color:#f55;
   font-family:'SF Mono',Menlo,monospace;overflow:hidden}
+  #cv{display:block}
   #ui{position:fixed;top:8px;left:12px;z-index:9}
   button,select,input{background:#200;border:1px solid #611;color:#faa;margin-right:6px}
 </style></head><body>
@@ -241,5 +242,105 @@ function stopKst(){ if(!AC) return; playing=false; clearInterval(timerId);
   sel.addEventListener('change', ()=>{ if(playing) playKst(SECTIONS[+sel.value].t0); });
 })();
 </script>
-<script> /* 비주얼 — Task 8 */ </script>
+<script>
+/* 비주얼 — 제3의 충격: LCL 바다 / 십자 섬광 / 노트 하이라인 / 글리치 / HUD */
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const LANES_CHK=document.getElementById('lanes');
+let W=0,H=0;
+function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+addEventListener('resize',resize); resize();
+const fx={cross:0, glitch:0, lastSection:null};
+/* t 오름차순 배열에서 arr[i].t>=t 인 첫 인덱스 (이진 탐색) */
+function lowerBound(arr,t){ let lo=0,hi=arr.length;
+  while(lo<hi){ const m=(lo+hi)>>1; if(arr[m].t<t) lo=m+1; else hi=m; } return lo; }
+function currentSection(t){ let lo=0,hi=SECTIONS.length-1;
+  while(lo<hi){ const m=(lo+hi+1)>>1; if(SECTIONS[m].t0<=t) lo=m; else hi=m-1; }
+  return SECTIONS[lo].name; }
+function draw(){
+  requestAnimationFrame(draw);
+  const t=playing?AC.currentTime-playT0:posT;      // 곡 내 시간
+  const sec=currentSection(t), cfg=SECTION_CFG[sec]||SECTION_CFG.verse2;
+  if(sec!==fx.lastSection){ fx.glitch=1; fx.lastSection=sec; }
+  ctx.save();
+  if(fx.glitch>0){ fx.glitch*=0.88;
+    ctx.translate((Math.random()-0.5)*10*fx.glitch,(Math.random()-0.5)*6*fx.glitch); }
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#0a0000');
+  bg.addColorStop(0.6,`rgb(${Math.round(20+50*cfg.energy)},0,0)`);
+  bg.addColorStop(1,'#000');
+  ctx.fillStyle=bg; ctx.fillRect(-20,-20,W+40,H+40);
+  drawSea(t,cfg.energy);
+  if(LANES_CHK.checked) drawLanes(t);
+  drawHUD(t,sec,cfg);
+  if(fx.cross>0){ fx.cross*=0.90; drawCross(fx.cross); }
+  ctx.restore();
+}
+function drawSea(t,e){
+  for(let L=0;L<3;L++){
+    ctx.beginPath();
+    const base=H*(0.78+L*0.07), amp=6+e*34, sp=0.7+L*0.4;
+    for(let x=0;x<=W;x+=8){
+      const y=base+Math.sin(x*0.008+t*sp)*amp+Math.sin(x*0.021-t*1.3)*amp*0.5;
+      x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle=`rgba(${180+L*25},20,30,${0.5-L*0.12})`;
+    ctx.lineWidth=2+L*2; ctx.stroke();
+    ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
+    ctx.fillStyle=`rgba(90,0,10,${0.28-L*0.07})`; ctx.fill();
+  }
+}
+const LANE_VOICES=[['melody','#ff4444'],['synthbass','#ff8800'],['drum','#ffd0d0']];
+const LANE_IDX={melody:0, synthbass:1, drum:2};
+function laneHit(ev,name){    // melody/synthbass 는 note, drum 은 kind==='drum'
+  return name==='drum' ? ev.kind==='drum' : ev.kind==='note'&&ev.voice===name; }
+function drawLanes(t){
+  const lh=H*0.5, laneH=lh/3, hit=W*0.72;
+  ctx.strokeStyle='rgba(255,60,60,0.25)'; ctx.strokeRect(0,0,W,lh);
+  for(const [name,col] of LANE_VOICES){
+    const y=LANE_IDX[name]*laneH+laneH/2;
+    // TIMELINE 은 t 정렬 — 창 [t-0.3, t+2.2] 만 이진 탐색으로 순회 (전체 스캔 회피)
+    for(let i=lowerBound(TIMELINE,t-0.3); i<TIMELINE.length&&TIMELINE[i].t<=t+2.2; i++){
+      const ev=TIMELINE[i];
+      if(!laneHit(ev,name)) continue;
+      const dt=ev.t-t, x=hit-dt/2.2*hit;
+      ctx.fillStyle=col; ctx.globalAlpha=Math.abs(dt)<0.05?1:0.75;
+      ctx.fillRect(x-3,y-6,6,12); ctx.globalAlpha=1;
+      if(Math.abs(dt)<0.06){ ctx.beginPath(); ctx.arc(x,y,14,0,7);
+        ctx.strokeStyle=col; ctx.stroke(); }
+    }
+  }
+  ctx.fillStyle='rgba(255,80,80,0.8)'; ctx.fillRect(hit,0,2,lh);
+}
+function drawCross(a){
+  ctx.save(); ctx.globalAlpha=a; ctx.fillStyle='#ff1a1a';
+  ctx.shadowColor='#ff1a1a'; ctx.shadowBlur=60;
+  ctx.fillRect(W/2-30,H*0.12,60,H*0.76);
+  ctx.fillRect(W*0.2,H*0.42,W*0.6,H*0.16);
+  ctx.restore();
+}
+function drawHUD(t,sec,cfg){
+  ctx.fillStyle='#ff6655'; ctx.font='13px Menlo';
+  ctx.fillText(`SECTION ${sec.toUpperCase()}  |  energy ${cfg.energy}`,14,34);
+  const p=Math.min(t/TOTAL,1);
+  ctx.fillStyle='#300'; ctx.fillRect(14,44,W-28,4);
+  ctx.fillStyle='#f44'; ctx.fillRect(14,44,(W-28)*p,4);
+  // 가사: t 이전 3초 이내 마지막 lyric — 이진 탐색 후 역방향 탐색
+  for(let i=lowerBound(TIMELINE,t)-1; i>=0&&TIMELINE[i].t>t-3; i--){
+    const ev=TIMELINE[i];
+    if(ev.kind==='lyric'){
+      ctx.font='16px Menlo'; ctx.fillStyle='rgba(255,200,200,0.9)';
+      ctx.textAlign='center'; ctx.fillText(ev.text,W/2,H-24); ctx.textAlign='left';
+      break;
+    }
+  }
+}
+/* cross 트리거: 스케줄러가 청취 0.18s 전에 ev.vis='cross' 를 예약 → 곡 시간이 ev.t 에 닿으면 섬광.
+   buildTimeline 이 playKst 마다 이벤트 객체를 새로 만들므로 _fx 잔존 플래그는 재생 재개 시 자동 초기화됨 */
+setInterval(()=>{ if(!playing) return;
+  const horizon=AC.currentTime-playT0+0.05;          // 곡 시간 기준 (ev.t 기반)
+  for(const ev of TIMELINE)
+    if(ev.vis==='cross'&&!ev._fx&&ev.t<horizon){ ev._fx=1; fx.cross=1; }
+},50);
+draw();   // 루프 시작
+</script>
 </body></html>
