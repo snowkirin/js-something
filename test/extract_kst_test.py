@@ -3,7 +3,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
 
 from extract_kst_pdf import (cluster_ys, group_staves, staff_step, y_to_steps,
-                             steps_to_midi, KEY_ALTERS)
+                             steps_to_midi, KEY_ALTERS, quantize_beat, find_bars,
+                             extract_notes, Glyph)
 
 class TestStaffAndPitch(unittest.TestCase):
     def test_cluster_ys_groups_within_tolerance(self):
@@ -45,6 +46,42 @@ class TestStaffAndPitch(unittest.TestCase):
         self.assertEqual(steps_to_midi(4, 'treble', KEY_ALTERS, 0), 71)      # B 나츄럴
         self.assertEqual(steps_to_midi(4, 'treble', KEY_ALTERS, 1), 72)      # B 샤프
         self.assertEqual(steps_to_midi(1, 'treble', KEY_ALTERS, 0), 76)      # E 나츄럴
+
+class TestBarsAndNotes(unittest.TestCase):
+    def test_quantize_beat_16th_grid(self):
+        # bar 폭 100pt, 4박자 → 1pt = 0.04박
+        self.assertEqual(quantize_beat(50.0, 0, 100), 2.0)
+        self.assertEqual(quantize_beat(12.5, 0, 100), 0.5)
+        self.assertEqual(quantize_beat(97.0, 0, 100), 4.0)   # 클램프
+
+    def test_find_bars_uses_vertical_lines_sorted(self):
+        staves = [(620.4, 602.8), (544.6, 527.0)]
+        vlines = [(10, 600, 625), (110, 530, 545), (210, 600, 625), (10, 530, 545)]
+        bars = find_bars(vlines, staves)
+        # 두 스태프를 모두 관통하거나 스태프별 소절선 → x 정렬 후 중복 제거
+        self.assertIn(10.0, bars); self.assertIn(210.0, bars)
+
+    def test_extract_notes_pitch_and_onset(self):
+        # treble staff (top=620.4, step 4.4): 최상선 0스텝=F5(77), 2스텝 아래=D5(74)
+        g = lambda ch, x, y: Glyph(ch, x, y, 5, 5, 'MSTT', 10)
+        glyphs = [
+            g('œ', 0.0, 620.4),           # F5, 온셋 0.0
+            g('œ', 25.0, 616.0),          # 2스텝 아래 = D5, 온셋 1.0
+            g('b', 20.0, 616.0),          # D 앞 플랫 → D♭5(73) 결합
+        ]
+        notes = extract_notes(glyphs, [(620.4, 602.8)], {(620.4, 602.8): 'treble'},
+                              [(0.0, 100.0)], key_alters=KEY_ALTERS)
+        self.assertEqual(len(notes), 2)
+        self.assertEqual([n[2] for n in notes], [77, 73])     # F5, D♭5(플랫 결합)
+        self.assertEqual([n[0] for n in notes], [0.0, 1.0])
+
+    def test_chord_noteheads_same_x_grouped(self):
+        g = lambda ch, x, y: Glyph(ch, x, y, 5, 5, 'MSTT', 10)
+        glyphs = [g('œ', 12.0, 620.4), g('œ', 12.5, 615.9), g('œ', 60.0, 602.8)]
+        notes = extract_notes(glyphs, [(620.4, 602.8)], {(620.4, 602.8): 'treble'},
+                              [(0.0, 100.0)], key_alters=KEY_ALTERS)
+        self.assertEqual(len(notes), 3)          # 동시 발음도 개별 노트로 유지
+        self.assertEqual(notes[0][0], notes[1][0])  # 같은 온셋
 
 if __name__ == '__main__':
     unittest.main()

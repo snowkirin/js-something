@@ -63,6 +63,103 @@ def steps_to_midi(steps, clef, key_alters, alter):
     midi = (o + 1) * 12 + semis
     return midi
 
+NOTEHEADS = {'œ', '˙', 'w'}            # 4분/8분, 2분, 온음표
+FLAG8, FLAG16, DOT = set('jJ'), set('rR'), '.'
+ACCIDENTALS = {'b': -1, 'n': 0, '#': 1}
+
+def quantize_beat(x, bar_x0, bar_x1, beats=4, grid=0.25):
+    """마디 내 x좌표 → 박 위치. grid 단위로 반올림하고 [0, beats]로 클램프."""
+    frac = (x - bar_x0) / (bar_x1 - bar_x0)
+    b = round(frac * beats / grid) * grid
+    return min(max(b, 0.0), beats)
+
+def find_bars(vlines, staves):
+    """소절선 x좌표 → 정렬된 마디 경계 리스트. 스태프 y범위와 교차하는 세로선만."""
+    top, bottom = max(s[0] for s in staves), min(s[1] for s in staves)
+    xs = sorted(float(x) for x, y0, y1 in vlines if y0 < top and y1 > bottom - 5)
+    merged = []
+    for x in xs:
+        if not merged or x - merged[-1] > 5: merged.append(x)
+    return merged
+
+def detect_clefs(staves, glyphs):
+    """각 스태프 왼쪽 끝의 클레프 글리프로 treble/bass 판정.
+    '?' (F클레프) 가 주변에 있으면 bass. 없으면 treble."""
+    clefs = {}
+    for st in staves:
+        zone = [g for g in glyphs if st[1] - 12 <= g.y <= st[0] + 12 and g.char in '?!&G']
+        clefs[st] = 'bass' if any(g.char == '?' for g in zone) else 'treble'
+    return clefs
+
+def extract_notes(glyphs, staves, clefs, bars, key_alters=KEY_ALTERS):
+    """음표 글리프 → 노트 리스트 [[시작박, 길이박, midi], ...].
+    시작박 = (마디 번호 * 4) + 마디 내 박 (bars 기준 시스템 상대값).
+    bars는 [(x0, x1), ...] 구간 또는 find_bars 출력(평평한 x 리스트)을 모두 받는다."""
+    if bars and not isinstance(bars[0], (tuple, list)):
+        bars = list(zip(bars, bars[1:]))
+    if not bars: return []
+
+    # 스태프별 배정 (스태프 span ±10pt 리저 허용)
+    def staff_of(g):
+        best, bd = None, 1e9
+        for st in staves:
+            d = 0 if st[1] <= g.y <= st[0] else min(abs(g.y - st[0]), abs(g.y - st[1]))
+            if d < bd: best, bd = st, d
+        return best if bd <= 10 else None
+
+    by_staff = defaultdict(list)
+    for g in glyphs:
+        if g.char in NOTEHEADS:
+            st = staff_of(g)
+            if st: by_staff[st].append(g)
+
+    # 임시표: 음표 왼쪽 8pt 이내, y차 3pt 이내
+    def find_alter(g, pool):
+        for a in pool:
+            if a.char in ACCIDENTALS and 0 < g.x - a.x <= 8 and abs(a.y - g.y) <= 3:
+                return ACCIDENTALS[a.char]
+        return None
+
+    acc_glyphs = [g for g in glyphs if g.char in ACCIDENTALS]
+    flag_glyphs = [g for g in glyphs if g.char in FLAG8 or g.char in FLAG16]
+    dot_glyphs = [g for g in glyphs if g.char == DOT]
+
+    out = []
+    for st in sorted(staves, key=lambda s: -s[0]):
+        clef = clefs[st]
+        heads = sorted(by_staff[st], key=lambda g: g.x)
+        if not heads: continue
+        # 마디 배정
+        seq = []
+        for g in heads:
+            bar_i = max(0, sum(1 for b in bars if b[0] <= g.x + 0.5) - 1)
+            bar_i = min(bar_i, len(bars) - 1)
+            x0, x1 = bars[bar_i]
+            beat = quantize_beat(g.x, x0, x1)
+            steps = y_to_steps(g.y, st)
+            alter = find_alter(g, acc_glyphs)
+            midi = steps_to_midi(steps, clef, key_alters, alter)
+            seq.append({'bar': bar_i, 'beat': beat, 'midi': midi, 'x': g.x,
+                        'head': g.char, 'eight': _has(g, flag_glyphs, FLAG8, 6),
+                        'sixt': _has(g, flag_glyphs, FLAG16, 6),
+                        'dot': _has(g, dot_glyphs, {DOT}, 5)})
+        # 온셋/길이: 같은 마디에서 다음 온셋까지 (동일 온셋은 한 코드)
+        for i, n in enumerate(seq):
+            nxt = next((m for m in seq[i+1:] if m['bar'] == n['bar'] and m['beat'] > n['beat']), None)
+            if nxt: dur = nxt['beat'] - n['beat']
+            else:   dur = 4.0 - n['beat']
+            if n['head'] == 'w':   dur = min(dur, 4.0)
+            elif n['head'] == '˙': dur = min(dur, 2.0)
+            if n['sixt']: dur = min(dur, 0.25)
+            elif n['eight']: dur = min(dur, 0.5)
+            if n['dot']: dur = min(dur * 1.5, 4.0)
+            dur = max(round(dur / 0.25) * 0.25, 0.25)
+            out.append([n['bar'] * 4.0 + n['beat'], dur, n['midi']])
+    return out
+
+def _has(g, pool, chars, tol):
+    return any(p.char in chars and 0 <= p.x - g.x <= tol and abs(p.y - g.y) <= 3 for p in pool)
+
 def walk(obj):
     """LTPage를 재귀 순회해 LTChar만 yield"""
     if isinstance(obj, LTChar):
