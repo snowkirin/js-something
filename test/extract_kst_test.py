@@ -55,12 +55,55 @@ class TestBarsAndNotes(unittest.TestCase):
         self.assertEqual(quantize_beat(12.5, 0, 100), 0.5)
         self.assertEqual(quantize_beat(97.0, 0, 100), 4.0)   # 클램프
 
-    def test_find_bars_uses_vertical_lines_sorted(self):
+    def test_find_bars_only_full_span_lines_common_to_all_staves(self):
+        # 스태프 전체를 관통하며 두 스태프에 공통인 세로선만 소절선.
+        # x=110은 첫 스태프만 관통하는 스템이라 제거되어야 한다.
         staves = [(620.4, 602.8), (544.6, 527.0)]
-        vlines = [(10, 600, 625), (110, 530, 545), (210, 600, 625), (10, 530, 545)]
+        vlines = [(10, 600, 625), (10, 524, 548),      # x=10: 양쪽 스태프 관통 = 소절선
+                  (110, 600, 625),                     # x=110: 한 스태프만 = 스템(제외)
+                  (210, 600, 625), (210, 524, 548)]    # x=210: 소절선
         bars = find_bars(vlines, staves)
-        # 두 스태프를 모두 관통하거나 스태프별 소절선 → x 정렬 후 중복 제거
-        self.assertIn(10.0, bars); self.assertIn(210.0, bars)
+        self.assertEqual(bars, [10.0, 210.0])
+
+    def test_find_bars_merges_repeat_pairs_and_drops_start_repeat(self):
+        # 시작 반복기호 |: 는 클레프 직후 thin/thick 쌍(5.1pt)으로 나타난다.
+        # 8pt 병합으로 하나로 합치고, 첫 세그먼트가 40pt 미만이면 경계에서 버린다.
+        staves = [(620.4, 602.8)]
+        vlines = [(16.4, 600, 622), (51.1, 600, 622), (56.2, 600, 622),
+                  (194.8, 600, 622), (328.4, 600, 622), (457.6, 600, 622),
+                  (570.4, 600, 622), (575.4, 600, 622)]
+        bars = find_bars(vlines, staves)
+        self.assertEqual(bars, [16.4, 194.8, 328.4, 457.6, 570.4])
+
+    def test_extract_notes_half_note_capped_at_two_beats(self):
+        # 2분음표('˙')는 다음 온셋이 멀어도 길이 2박으로 제한된다.
+        g = lambda ch, x, y: Glyph(ch, x, y, 5, 5, 'MSTT', 10)
+        glyphs = [g('˙', 0.0, 620.4), g('œ', 75.0, 620.4)]   # 박 0, 박 3
+        notes = extract_notes(glyphs, [(620.4, 602.8)], {(620.4, 602.8): 'treble'},
+                              [(0.0, 100.0)], key_alters=KEY_ALTERS)
+        self.assertEqual(notes[0], [0.0, 2.0, 77])
+
+    def test_extract_notes_whole_note_and_16th_flag_caps(self):
+        # 온음표('w')는 4박, 16th 깃('r')은 0.25박으로 제한된다.
+        g = lambda ch, x, y: Glyph(ch, x, y, 5, 5, 'MSTT', 10)
+        glyphs = [g('w', 0.0, 620.4),
+                  g('œ', 30.0, 616.0), g('r', 32.0, 616.0),   # 박 1.2의 16th
+                  g('œ', 55.0, 611.6)]                         # 박 2.2
+        notes = extract_notes(glyphs, [(620.4, 602.8)], {(620.4, 602.8): 'treble'},
+                              [(0.0, 100.0)], key_alters=KEY_ALTERS)
+        self.assertEqual(notes[0][1], 4.0)                     # 온음표 캡
+        self.assertEqual(notes[1][1], 0.25)                    # 16th 캡 (온셋 간격 1.2박이라도)
+
+    def test_extract_notes_dot_multiplies_and_floor_quarter(self):
+        # 점은 ×1.5 (점8분 = 0.75), 결과는 0.25박 미만으로 내려가지 않는다.
+        g = lambda ch, x, y: Glyph(ch, x, y, 5, 5, 'MSTT', 10)
+        glyphs = [g('œ', 0.0, 620.4), g('.', 2.0, 620.4),      # 점8분 (다음 온셋 박 0.5)
+                  g('œ', 12.5, 616.0),
+                  g('œ', 25.0, 611.6), g('r', 27.0, 611.6)]    # 16th만 있는 최소 길이
+        notes = extract_notes(glyphs, [(620.4, 602.8)], {(620.4, 602.8): 'treble'},
+                              [(0.0, 100.0)], key_alters=KEY_ALTERS)
+        self.assertEqual(notes[0][1], 0.75)                    # 0.5 × 1.5
+        self.assertEqual(notes[2][1], 0.25)                    # 0.25 바닥값
 
     def test_extract_notes_pitch_and_onset(self):
         # treble staff (top=620.4, step 4.4): 최상선 0스텝=F5(77), 2스텝 아래=D5(74)
@@ -98,11 +141,12 @@ class TestChordsAndSections(unittest.TestCase):
         names = [s['name'] for s in segs]
         self.assertEqual(names[0], 'intro')
         self.assertIn('coda', names)
-        # D.S. 구간이 verse 반복을 포함하는지
+        # D.S. 구간이 세뇨(28)부터 코러스 끝까지를 포함하는지
         ds = [s for s in segs if s['name'] == 'ds_pass']
         self.assertEqual(len(ds), 1)
         flat = [b for s in segs for rng in s['bars'] for b in range(rng[0], rng[1] + 1)]
-        self.assertTrue(all(1 <= b <= 72 for b in flat))
+        self.assertTrue(all(1 <= b <= 73 for b in flat))   # 실측 73마디
+        self.assertEqual(set(flat), set(range(1, 74)))     # 1-73 전 마디를 한 번 이상 커버
 
 if __name__ == '__main__':
     unittest.main()
