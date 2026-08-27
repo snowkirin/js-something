@@ -182,3 +182,55 @@ def parse_page(page_layout):
             glyphs.append(Glyph(g.get_text(), g.x0, g.y0, g.width, g.height,
                                 g.fontname, g.size))
     return glyphs, [h[0] for h in hlines], vlines
+
+CHORD_RE = re.compile(r'^([A-G])([b#]?)(m|maj)?(7|9|6|dim|sus4)?(?:/([A-G][b#]?))?$')
+
+def parse_chord_token(tok):
+    """'Bb'/'F7'/'Gm7'/'Dm/F' → 정규화된 코드명 or None"""
+    tok = tok.replace(' ', '')
+    m = CHORD_RE.match(tok)
+    if not m: return None
+    root, acc, quality, ext, bass = m.groups()
+    name = root + acc + (quality or '') + (ext or '')
+    if bass: name += '/' + bass
+    return name
+
+def collect_text_by_font(glyphs):
+    """폰트별 문자 그룹. (music_font_glyphs, 기타(코드·가사) 글리프)"""
+    music, others = [], []
+    for g in glyphs:
+        (music if g.font.startswith('IOGCPB') or g.font.startswith('IOGGC') and g.size > 12
+         else others).append(g)
+    return music, others
+
+def group_words(chars, xgap=7.0):
+    """x간격 기준 토큰화 → [(x0, text)] (y그룹별)"""
+    by_y = defaultdict(list)
+    for c in chars: by_y[round(c.y / 8)].append(c)
+    words = []
+    for _, row in by_y.items():
+        row.sort(key=lambda g: g.x)
+        cur, cur_x, prev_x = '', None, None
+        for c in row:
+            if prev_x is not None and c.x - prev_x > xgap and cur:
+                words.append((cur_x, cur)); cur = ''
+            if not cur: cur_x = c.x
+            cur += c.char; prev_x = c.x
+        if cur: words.append((cur_x, cur))
+    return words
+
+# PDF 텍스트 분석으로 확정된 반복 구조 (Task 4에서 소절선/볼타 검출로 교차 검증)
+# 1-8 인트로 | 9-12 벌스(1엔딩=12) | 9-11+13 벌스(2엔딩=13) | 14-30 브리지 |
+# 28-30+31-32 (반복1) | 28-30+33 (반복2) | 34-54 코러스~oh | D.S.(세뇨=9) → 9-50(2엔딩) | 55-72 코다
+LINEAR_SECTIONS = [
+    {'name': 'intro',    'bars': [[1, 12]]},
+    {'name': 'verse2',   'bars': [[9, 11], [13, 30]]},
+    {'name': 'end1',     'bars': [[31, 32]]},
+    {'name': 'verse3',   'bars': [[28, 30], [33, 33]]},
+    {'name': 'chorus',   'bars': [[34, 54]]},
+    {'name': 'ds_pass',  'bars': [[9, 11], [13, 30], [33, 50]]},
+    {'name': 'coda',     'bars': [[55, 72]]},
+]
+
+def build_sections():
+    return LINEAR_SECTIONS

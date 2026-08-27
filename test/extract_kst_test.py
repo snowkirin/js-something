@@ -5,6 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
 from extract_kst_pdf import (cluster_ys, group_staves, staff_step, y_to_steps,
                              steps_to_midi, KEY_ALTERS, quantize_beat, find_bars,
                              extract_notes, Glyph)
+from extract_kst_pdf import parse_chord_token, build_sections
 
 class TestStaffAndPitch(unittest.TestCase):
     def test_cluster_ys_groups_within_tolerance(self):
@@ -82,6 +83,26 @@ class TestBarsAndNotes(unittest.TestCase):
                               [(0.0, 100.0)], key_alters=KEY_ALTERS)
         self.assertEqual(len(notes), 3)          # 동시 발음도 개별 노트로 유지
         self.assertEqual(notes[0][0], notes[1][0])  # 같은 온셋
+
+class TestChordsAndSections(unittest.TestCase):
+    def test_parse_chord_token(self):
+        self.assertEqual(parse_chord_token('Bb'), 'Bb')
+        self.assertEqual(parse_chord_token('F7'), 'F7')
+        self.assertEqual(parse_chord_token('Gm7'), 'Gm7')
+        self.assertEqual(parse_chord_token('Dm/F'), 'Dm/F')
+        self.assertEqual(parse_chord_token('Eb/F'), 'Eb/F')
+        self.assertIsNone(parse_chord_token('hello'))
+
+    def test_build_sections_linearized_play_order(self):
+        segs = build_sections()
+        names = [s['name'] for s in segs]
+        self.assertEqual(names[0], 'intro')
+        self.assertIn('coda', names)
+        # D.S. 구간이 verse 반복을 포함하는지
+        ds = [s for s in segs if s['name'] == 'ds_pass']
+        self.assertEqual(len(ds), 1)
+        flat = [b for s in segs for rng in s['bars'] for b in range(rng[0], rng[1] + 1)]
+        self.assertTrue(all(1 <= b <= 72 for b in flat))
 
 if __name__ == '__main__':
     unittest.main()
