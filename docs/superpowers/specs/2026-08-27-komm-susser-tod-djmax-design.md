@@ -81,15 +81,16 @@ PDF는 이미지 스캔본이 아니라 벡터 조판본이라 OMR 도구(Audive
 
 | 편곡 보이스 | 소스 | 용도 |
 |------------|------|------|
-| String Melody | WebAudioFont GM 048 (String Ensemble, FluidR3) | 주선율 (원곡 보컬 라인) |
-| String Pad | WebAudioFont GM 048/041 | 화성 패드 (피아노 RH 기반) |
-| Choir Pad | WebAudioFont GM 052 (Choir Aahs) | 코러스·아웃트로 배경, "oh" 구간 |
-| Brass Stab | WebAudioFont GM 062 (Brass) | 코러스 악센트 히트 |
-| Piano Pluck | WebAudioFont GM 000 | 인트로·아웃트로 오리지널 느낌 아르페지오 |
+| String Melody | smplr 사운드폰트 `string_ensemble_1`+`string_ensemble_2` 레이어 (GM 048) | 주선율 (원곡 보컬 라인) |
+| String Pad | smplr `string_ensemble_1` (저게인) | 화성 패드 (피아노 RH 기반) |
+| Choir Pad | smplr `choir_aahs` (GM 052) | 코러스·아웃트로 배경, "oh" 구간 |
+| Brass Stab | smplr `synth_brass_1` (GM 062) | 코러스 악센트 히트 |
+| Piano Pluck | smplr `acoustic_grand_piano` (GM 000) | 인트로·아웃트로 오리지널 느낌 아르페지오 |
 | Synth Bass | 오실레이터(톱니+서브 사인) | 코드 루트, 16분 그루브 (섹션별 패턴 차등) |
 | Breakbeat Drums | 오실레이터 합성 (킥=사인 피치드롭, 스네어=노이즈+톤, 햇=하이패스 노이즈) | 브레이크비트 패턴, 필인 시 아멘식 챱 |
 
-- WebAudioFont는 CDN 로드 (이전 프로젝트와 동일 패턴, GM 번호↔VAR 파일명 규칙 재사용)
+- 사운드폰트는 smplr 1.0.0 ESM 동적 import로 CDN 로드 (베토벤 바이러스 오디오 업그레이드 이후의 현행 패턴 —
+  `Soundfont(AC,{instrument,pan,destination})` / `inst.start({note,velocity,time,duration})`)
 - 드럼은 GM 퍼커션 폰트 대신 오실레이터 합성 — 브레이크비트 톤(909풍)과 필인 커스터마이징을 위해
 
 ### 에너지/편곡 진행 (섹션별)
