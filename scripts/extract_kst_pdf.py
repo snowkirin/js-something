@@ -280,12 +280,14 @@ def group_words(chars, xgap=7.0):
 #   |: 9-11 :| 12(1엔딩) → 반복 → 13(2엔딩)   [1페이지: 시작반복 51.1/56.2, 종료반복 570.4/575.4]
 #   13 뒤 |: 14-16 :| 17(1엔딩) → 반복 → 18(2엔딩)   [2페이지: 볼타 1.@242.7, 2.@422.4]
 #   |: 28-30 :| 31(1엔딩) → 반복 → 32-33(2엔딩)      [3페이지: 세뇨 %, 볼타 1.@54.7, 2.@268]
-#   34-54 코러스 → D.S. al Coda(5페이지 텍스트, 세뇨=28) → 코다 기호 Ó@51 → 51-73 → Fine(6페이지 끝)
+#   코러스 34-50 → 51마디의 "D.S. al Coda" 텍스트(세뇨=28) → D.S. 패스 28-50 → 코다 51-73 → Fine(73마디 끝)
+#   (참고: 'Ó'은 온쉼표 글리프지 코다 기호가 아니며, 코다/To Coda 기호는 이 PDF에 존재하지 않는다.
+#    코다 시작 = D.S. 텍스트 바로 뒤인 51마디로 추정 — 근거는 DS_VERIFICATION 참조)
 LINEAR_SECTIONS = [
     {'name': 'intro',  'bars': [[1, 8]]},
     {'name': 'verse2', 'bars': [[9, 12], [9, 11], [13, 16], [17, 17], [14, 16], [18, 18]]},
     {'name': 'bridge', 'bars': [[19, 30], [31, 31], [28, 30], [32, 33]]},
-    {'name': 'chorus', 'bars': [[34, 54]]},
+    {'name': 'chorus', 'bars': [[34, 50]]},
     {'name': 'ds_pass', 'bars': [[28, 30], [32, 33], [34, 50]]},
     {'name': 'coda',   'bars': [[51, 73]]},
 ]
@@ -293,8 +295,7 @@ LINEAR_SECTIONS = [
 def build_sections():
     return [dict(s) for s in LINEAR_SECTIONS]
 
-META = {'title': 'Komm, süsser Tod', 'composer': 'Shiro Sagisu', 'artist': 'Ariann',
-        'key': 'Bb', 'time': '4/4', 'tempo': 63, 'source': 'komm-susser-tod.pdf'}
+META = {'title': 'Komm, süsser Tod', 'key': 'Bb', 'bpm': 76, 'beatsPerBar': 4}
 
 def new_bar(i):
     return {'bar': i, 'chords': [], 'voices': {'melody': [], 'pianoRH': [], 'pianoLH': []},
@@ -333,12 +334,16 @@ def text_chars(fitz_page):
                                       'size': sp['size']})
     return chars
 
-def _group_tokens(items, max_gap, key):
-    """문자 아이템을 x간격 max_gap 이내 토큰으로 병합 → [(x, text)]."""
+def _group_tokens(items, max_gap, key, min_gap=-1.0):
+    """문자 아이템을 x간격 토큰으로 병합 → [(x, text)].
+    간격이 max_gap 이내면 같은 토큰(음절). 단, 유의미하게 겹치는 글자(간격 < min_gap,
+    예: 가사 폰트의 'tores' 커닝 -1.9pt)는 다른 음절로 분리한다 —
+    음절 내 글자 겹침은 ±0.06pt 이내임이 실측됐다."""
     items = sorted(items, key=lambda c: c['x'])
     out, cur = [], None
     for c in items:
-        if cur and c['x'] - cur['x1'] <= max_gap:
+        gap = c['x'] - cur['x1'] if cur else None
+        if cur and min_gap <= gap <= max_gap:
             cur['text'] += c['ch']; cur['x1'] = max(cur['x1'], c['x1'])
         else:
             if cur: out.append((cur['x'], cur['text']))
@@ -364,7 +369,8 @@ def lyric_tokens(chars, vocal):
     out = []
     for vi, ly in enumerate(cluster_ys([c['y'] for c in zone], tol=4.0), 1):
         row = [c for c in zone if abs(c['y'] - ly) <= 4.0]
-        out += [(x, t, vi) for x, t in _group_tokens(row, 2.0, 'x')]
+        # 음절 내 글자 간격 ≤0.03pt, 음절 간 최소 1.64pt 실측 — 임계 1.5pt
+        out += [(x, t, vi) for x, t in _group_tokens(row, 1.5, 'x')]
     return out
 
 def bar_labels(chars):
@@ -461,6 +467,10 @@ def parse_all(pdf_path, diag=None):
             for beat in sorted(top):
                 dur, midi = top[beat]
                 b['voices']['melody'].append([beat, dur, midi])
+    # 코드 없는 마디(전환부/아웃트로)는 이전 마디 코드를 이어받는다 (리뷰 I3).
+    for i, b in enumerate(bars_all):
+        if not b['chords'] and i > 0:
+            b['chords'] = [dict(c) for c in bars_all[i - 1]['chords']]
     return bars_all
 
 def add_chords(bars_all, toks, bar0, pairs):
@@ -489,14 +499,24 @@ def add_lyrics(bars_all, syls, bar0, pairs):
 
 # ---------------- 검증 리포트 ----------------
 
-DS_VERIFICATION = """세뇨(%)=28마디, 코다 기호(Ó)=51마디, D.S. al Coda 텍스트=54마디 끝, Fine=73마디 끝.
+DS_VERIFICATION = """실측 근거: 세뇨(%)=28마디 시스템 선두, "D.S. al Coda" 텍스트=51마디 아래(x 91.7-149.1,
+51마디 스팬 14.9-154.0 내부), Fine=73마디 끝. 'Ó'은 온쉼표 글리프이지 코다 기호가 아니고,
+이 PDF에 코다 기호와 "To Coda" 텍스트는 존재하지 않는다(내장 폰트 전수 확인).
+재생 순서 재구성: 1-50(내부 반복 포함) 재생 → 51마디 도달 시 D.S. 점프(51-54는 1패스에서 미연주)
+→ 세뇨 28 → 28-30 + 2엔딩 32-33 + 코러스 34-50 재생 → 코다 51-73 연주 → Fine.
+코다 시작을 51마디로 추정한 이유: "D.S. al Coda"의 관례상 코다 표적은 D.S. 텍스트 직후 구간이고,
+그 위치가 51마디다. "To Coda"/코다 기호가 없어 이 추정을 악보만으로 확증할 수는 없으며,
+대안 해석(51-54를 먼저 연주하고 점프)은 51-54가 두 번 연주되는 결과를 낳으므로 기각했다.
 반복: |:9-11:|12(1엔딩) → 13(2엔딩) / |:14-16:|17(1엔딩) → 18(2엔딩) / |:28-30:|31(1엔딩) → 32-33(2엔딩).
 sections는 이 실측에 맞춰 Task 3 버전에서 수정했다:
 - ds_pass의 세뇨 9 → 28 (D.S. al Coda 텍스트와 % 기호 위치 근거)
 - end1 [31,32] → [31], 2엔딩 [33] → [32,33] (볼타 2. 라벨 x=268 = 32마디 시작)
-- coda [55,72] → [51,73] (코다 기호 Ó가 51마디 시스템 선두, 총 마디 73 실측)
+- coda [55,72] → [51,73], chorus [34,54] → [34,50] (D.S. 점프가 51마디에서 일어남)
 - 벌스 14-18 내부 반복(|:14-16:|17/18)을 재생 순서에 반영
-총 마디 73 = 스펙 추정 72 + 1. 시스템 시작 라벨(13/16/19/22/25/28/31/34/38/41/44/47/51/55/58/62/66/70)로 전 구간 검증."""
+총 마디 73 = 스펙 추정 72 + 1. 시스템 시작 라벨(13/16/19/22/25/28/31/34/38/41/44/47/51/55/58/62/66/70)로 전 구간 검증.
+세그먼트 이름 매핑(계약: intro 첫 segment, coda 마지막 segment, ds_pass 존재):
+intro=intro / verse2=verse2(피아노 벌스+반복+벌스 1·2패스) / bridge=end1+verse3 통합 /
+chorus=chorus / ds_pass=ds_pass / coda=coda. 측정된 마디 범위는 유지하고 이름만 계약에 맞췄다."""
 
 def chord_tones(name):
     """코드명 → 구성음 pitch-class 집합. 슬래시 베이스도 포함."""
@@ -565,9 +585,12 @@ def validate(data):
 
 # ---------------- MIDI 내보내기 ----------------
 
-def export_midi(data, path, bpm=63):
-    """1..N 마디를 선형 재생 순서로 3트랙 MIDI 출력 (멜로디=Choir Aahs, 피아노=Grand)."""
+def export_midi(data, path):
+    """1..N 마디를 선형 재생 순서로 3트랙 MIDI 출력 (멜로디=Choir Aahs, 피아노=Grand).
+    bpm/beatsPerBar는 data['meta']에서 읽는다."""
     from music21 import stream, note, chord as m21chord, instrument, tempo, meter
+    bpm = data['meta'].get('bpm', 76)
+    beats_per_bar = data['meta'].get('beatsPerBar', 4)
     sc = stream.Score()
     parts = {}
     for vo, cls, vel in (('melody', instrument.Choir, 96),
@@ -575,7 +598,7 @@ def export_midi(data, path, bpm=63):
                          ('pianoLH', instrument.Piano, 64)):
         p = stream.Part()
         p.insert(0, cls())
-        p.insert(0, meter.TimeSignature('4/4'))
+        p.insert(0, meter.TimeSignature(f'{beats_per_bar}/4'))
         parts[vo] = (p, vel)
         sc.insert(0, p)
     sc.insert(0, tempo.MetronomeMark(number=bpm))
@@ -583,7 +606,7 @@ def export_midi(data, path, bpm=63):
         for vo, (p, vel) in parts.items():
             by_off = {}
             for beat, dur, midi in b['voices'][vo]:
-                by_off.setdefault(round((b['bar'] - 1) * 4 + beat, 3), []).append((midi, dur))
+                by_off.setdefault(round((b['bar'] - 1) * beats_per_bar + beat, 3), []).append((midi, dur))
             for off, items in sorted(by_off.items()):
                 if len(items) == 1:
                     n = note.Note(items[0][0])
