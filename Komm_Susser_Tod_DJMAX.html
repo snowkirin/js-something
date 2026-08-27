@@ -225,21 +225,45 @@ function playKst(fromT=0){
       const ev=TIMELINE[schedIdx++], t=playT0+ev.t;
       scheduleEvent(ev, t);
     }
-    if(AC.currentTime-playT0>TOTAL+1) stopKst();   // 곡 끝 도달 시 자동 정지
+    if(AC.currentTime-playT0>TOTAL+1){ posT=0; stopKst();
+      const bp=document.getElementById('btnPlay'); if(bp) bp.textContent='재생'; }   // 곡 끝 자동 정지 — 처음부터 대기
   },30);
 }
 function stopKst(){ if(!AC) return; playing=false; clearInterval(timerId);
+  try{ if(instruments) for(const k in instruments) for(const sf of instruments[k])
+    if(typeof sf.stop==='function') sf.stop();      // smplr 예약 음 전체 정지 (stop 미지원 인스턴스는 무시)
+  }catch(e){}
   master.gain.setTargetAtTime(0,AC.currentTime,0.05); }
-// UI 배선 — Task 8/9에서 확장
+/* 부팅 무결성 체크: 데이터 존재 + 요약 정보 (Task 9) */
+(function boot(){
+  if(!DATA || !DATA.bars || !DATA.bars.length){ console.warn('KST 데이터 없음 — 재생 불가'); return; }
+  buildTimeline();
+  const totalNotes=DATA.bars.reduce((s,b)=>s+b.voices.melody.length+b.voices.pianoRH.length+b.voices.pianoLH.length,0);
+  console.info(`KST loaded: ${DATA.bars.length} bars, ${totalNotes} notes, ${(TOTAL/60).toFixed(1)} min`);
+})();
+/* UI 배선 — 재생/일시정지 토글, 정지, 섹션 점프, 볼륨, 로딩 게이트 (Task 9).
+   재개는 반드시 playKst(posT) 경유 — playing=true 직접 세팅 금지(자동정지 오타발 방지, Task 7) */
 (function(){
   const $=id=>document.getElementById(id);
-  buildTimeline();
-  const sel=$('secJump');
-  SECTIONS.forEach((s,i)=>{ const o=document.createElement('option'); o.value=String(i); o.textContent=s.name; sel.appendChild(o); });
-  $('btnPlay').addEventListener('click', ()=>playKst(SECTIONS[+sel.value].t0));
-  $('btnStop').addEventListener('click', stopKst);
-  $('vol').addEventListener('input', ()=>{ if(AC&&master) master.gain.setTargetAtTime($('vol').value/100, AC.currentTime, 0.05); });
-  sel.addEventListener('change', ()=>{ if(playing) playKst(SECTIONS[+sel.value].t0); });
+  const btnPlay=$('btnPlay'), btnStop=$('btnStop'), sel=$('secJump'), vol=$('vol');
+  let queuedStart=false;   // 로딩 게이트: smplr 준비 전 재생 요청을 큐잉 — 완료 후 시작(초반 노트 스킵 방지)
+  const setBtn=t=>{ btnPlay.textContent=t; };
+  function gateStart(){    // 준비됐으면 즉시 재생, 아니면 로딩 완료 후 시작
+    if(AC && (audioReady||audioUnavailable)){ playKst(posT); setBtn('일시정지'); return; }
+    queuedStart=true; ensureAudio();
+    setBtn('로딩중…'); btnPlay.disabled=true;
+    Promise.resolve(ensureAudio._p).then(()=>{ btnPlay.disabled=false;
+      if(queuedStart && !playing){ queuedStart=false; gateStart(); }
+      else if(!playing) setBtn('재생'); });
+  }
+  btnPlay.addEventListener('click', ()=>{
+    if(playing){ posT=Math.max(0,Math.min(AC.currentTime-playT0,TOTAL)); stopKst(); setBtn('재생'); }  // 일시정지: 현재 위치 저장
+    else if(!queuedStart) gateStart(); });
+  btnStop.addEventListener('click', ()=>{ queuedStart=false; btnPlay.disabled=false; stopKst(); posT=0; setBtn('재생'); });
+  for(const s of SECTIONS){ const o=document.createElement('option'); o.value=String(s.t0); o.textContent=s.name; sel.appendChild(o); }
+  sel.addEventListener('change', ()=>{ stopKst(); posT=+sel.value; if(!queuedStart) gateStart(); });  // 점프한 섹션부터 재생
+  vol.addEventListener('input', ()=>{ if(master) master.gain.setTargetAtTime(vol.value/100*(playing?1:0), AC.currentTime, 0.03); });
+  addEventListener('pointerdown',()=>{ if(AC&&AC.state==='suspended')AC.resume(); },{passive:true});   // 첫 제스처에서 오디오 컨텍스트 resume
 })();
 </script>
 <script>
@@ -321,11 +345,11 @@ function drawCross(a){
 function drawHUD(t,sec,cfg){
   ctx.fillStyle='#ff6655'; ctx.font='13px Menlo';
   ctx.fillText(`SECTION ${sec.toUpperCase()}  |  energy ${cfg.energy}`,14,34);
-  const p=Math.min(t/TOTAL,1);
+  const p=Math.max(0,Math.min(t/TOTAL,1));
   ctx.fillStyle='#300'; ctx.fillRect(14,44,W-28,4);
   ctx.fillStyle='#f44'; ctx.fillRect(14,44,(W-28)*p,4);
-  // 가사: t 이전 3초 이내 마지막 lyric — 이진 탐색 후 역방향 탐색
-  for(let i=lowerBound(TIMELINE,t)-1; i>=0&&TIMELINE[i].t>t-3; i--){
+  // 가사: t 이전 3초 이내 마지막 lyric (ev.t===t 동등 포함, +1e-9) — 이진 탐색 후 역방향 탐색
+  for(let i=lowerBound(TIMELINE,t+1e-9)-1; i>=0&&TIMELINE[i].t>t-3; i--){
     const ev=TIMELINE[i];
     if(ev.kind==='lyric'){
       ctx.font='16px Menlo'; ctx.fillStyle='rgba(255,200,200,0.9)';
