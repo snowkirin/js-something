@@ -16,6 +16,8 @@ coverage/
 .venv/
 assets/stems/*.m4a
 topics/komm-susser-tod-djmax/assets/stems/*.m4a
+topics/komm-susser-tod-djmax/assets/stems/kst_original.*
+topics/komm-susser-tod-djmax/assets/stems/pngwing.com.png
 assets/kst_original.*
 topics/komm-susser-tod-djmax/assets/kst_original.*
 assets/pngwing.com.png
