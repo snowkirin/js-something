@@ -412,7 +412,7 @@ const LANES_CHK=document.getElementById('lanes');
 let W=0,H=0;
 function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight}
 addEventListener('resize',resize); resize();
-const fx={cross:0, glitch:0, lastSection:null};
+const fx={cross:0, glitch:0, flash:0, lastSection:null};
 /* t 오름차순 배열에서 arr[i].t>=t 인 첫 인덱스 (이진 탐색) */
 function lowerBound(arr,t){ let lo=0,hi=arr.length;
   while(lo<hi){ const m=(lo+hi)>>1; if(arr[m].t<t) lo=m+1; else hi=m; } return lo; }
@@ -423,36 +423,78 @@ function draw(){
   requestAnimationFrame(draw);
   const t=playing?AC.currentTime-playT0:posT;      // 곡 내 시간
   const sec=currentSection(t), cfg=SECTION_CFG[sec]||SECTION_CFG.verse2;
-  if(sec!==fx.lastSection){ fx.glitch=1; fx.lastSection=sec; }
+  if(sec!==fx.lastSection){ fx.glitch=1; fx.flash=1; fx.lastSection=sec; }   // 필름 편집풍 섹션 전환
   for(let i=0;i<7;i++) laneFx[i]*=0.78;               // 히트 플래시/키 감쇠 (~0.15s)
   for(let i=rings.length-1;i>=0;i--){ rings[i].age-=0.1;
     if(rings[i].age<=0) rings.splice(i,1); }
   ctx.save();
   if(fx.glitch>0){ fx.glitch*=0.88;
     ctx.translate((Math.random()-0.5)*10*fx.glitch,(Math.random()-0.5)*6*fx.glitch); }
-  const bg=ctx.createLinearGradient(0,0,0,H);
-  bg.addColorStop(0,'#0a0000');
-  bg.addColorStop(0.6,`rgb(${Math.round(20+50*cfg.energy)},0,0)`);
-  bg.addColorStop(1,'#000');
-  ctx.fillStyle=bg; ctx.fillRect(-20,-20,W+40,H+40);
+  /* 먼지빛 하늘 — 상단 #140505 → 지평선(H*0.70) 근처 #6a4038, energy로 지평선 밝기 ±15% */
+  const hor=H*0.70, br=0.85+0.3*cfg.energy;
+  const bg=ctx.createLinearGradient(0,0,0,hor);
+  bg.addColorStop(0,'#140505');
+  bg.addColorStop(1,`rgb(${Math.round(106*br)},${Math.round(64*br)},${Math.round(56*br)})`);
+  ctx.fillStyle=bg; ctx.fillRect(-20,-20,W+40,hor+40);
   drawSea(t,cfg.energy);
   if(LANES_CHK.checked) drawLanes(t);
   drawHUD(t,sec,cfg);
-  if(fx.cross>0){ fx.cross*=0.90; drawCross(fx.cross); }
+  if(fx.cross>0.02){ fx.cross*=0.965; drawCross(fx.cross); }   // 광주 십자 — ~1.5s 잔광 후 렌더 중단
+  else fx.cross=0;
   ctx.restore();
+  if(fx.glitch>0.5) sliceShift();                             // 필름 컷 슬라이스 (현재 프레임 자기복사)
+  if(fx.flash>0.01){ ctx.fillStyle=`rgba(255,240,230,${(fx.flash*0.55).toFixed(3)})`;
+    ctx.fillRect(0,0,W,H); fx.flash*=0.80; }                  // 화이트 플래시 — ~0.3s
+  else fx.flash=0;
 }
+function sliceShift(){   // 가로 스트립 3-4개를 ±12-30px 수평 시프트 (drawImage 자기복사)
+  const strips=3+(Math.random()<0.5?0:1);
+  for(let i=0;i<strips;i++){
+    const h=8+Math.random()*H*0.06, y=Math.random()*(H-h);
+    const dx=(Math.random()<0.5?-1:1)*(12+Math.random()*18);
+    ctx.drawImage(cv,0,y,W,h,dx,y,W,h);
+  }
+}
+/* LCL 바다 — EoE 원작 구도: 주홍빛 평온한 해면(H*0.70→H) + 지평선 발광선.
+   스페큘러/파편 위치는 시드 고정 난수로 1회 생성(프레임 간 위치 안정), 시간 드리프트만 적용 */
+const SEA_SPEC=[], SEA_DEBRIS=[];
+(function(){ const rnd=(s=>()=>{ s=s*16807%2147483647; return (s-1)/2147483646; })(987654321);
+  for(let i=0;i<8;i++) SEA_SPEC.push({x:rnd(), y:0.72+rnd()*0.25, len:60+rnd()*140,
+    sp:(rnd()<0.5?-1:1)*(2+rnd()*4), a:0.10+rnd()*0.08});
+  for(let i=0;i<10;i++) SEA_DEBRIS.push({x:rnd(), y:0.72+rnd()*0.26, r:1+rnd(),
+    sp:(rnd()<0.5?-1:1)*(0.5+rnd()*1.5)});
+})();
 function drawSea(t,e){
+  const hor=H*0.70;
+  /* 해면 — 세로 그라데이션 #c23028(수면)→#4a0d0d(하단), 위 4px 여유로 지평선 틈 방지 */
+  const sg=ctx.createLinearGradient(0,hor,0,H);
+  sg.addColorStop(0,'#c23028'); sg.addColorStop(1,'#4a0d0d');
+  ctx.fillStyle=sg; ctx.fillRect(-20,hor-4,W+40,H-hor+24);
+  /* 잔물결 3겹 — 진폭 2-6px(energy 연동), 느린 속도 (평온함) */
   for(let L=0;L<3;L++){
+    const amp=2+e*4*(1-L*0.2), y0=hor+8+L*(H-hor)*0.10, sp=0.15+L*0.06;
     ctx.beginPath();
-    const base=H*(0.88+L*0.03), amp=6+e*34, sp=0.7+L*0.4;   // LCL 바다 — 키 컬럼 뒤쪽 하단 (0.88~0.94H)
-    for(let x=0;x<=W;x+=8){
-      const y=base+Math.sin(x*0.008+t*sp)*amp+Math.sin(x*0.021-t*1.3)*amp*0.5;
+    for(let x=0;x<=W;x+=10){
+      const y=y0+Math.sin(x*0.006+t*sp)*amp+Math.sin(x*0.017-t*sp*1.7)*amp*0.5;
       x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
     }
-    ctx.strokeStyle=`rgba(${180+L*25},20,30,${0.5-L*0.12})`;
-    ctx.lineWidth=2+L*2; ctx.stroke();
-    ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
-    ctx.fillStyle=`rgba(90,0,10,${0.28-L*0.07})`; ctx.fill();
+    ctx.strokeStyle=`rgba(255,${150+L*20},${110+L*15},${(0.14-L*0.03).toFixed(2)})`;
+    ctx.lineWidth=1.5; ctx.stroke();
+  }
+  /* 지평선 — 2px 발광 수평선 (약발광 shadowBlur 12) */
+  ctx.save(); ctx.shadowColor='rgba(255,170,130,0.9)'; ctx.shadowBlur=12;
+  ctx.fillStyle='rgba(255,170,130,0.55)'; ctx.fillRect(-20,hor-1,W+40,2); ctx.restore();
+  /* 수면 스페큘러 — 얇은 수평 하이라이트 8개, 느린 좌우 드리프트 */
+  for(const s of SEA_SPEC){
+    let x=(s.x*W+t*s.sp)%W; if(x<0) x+=W;
+    ctx.fillStyle=`rgba(255,140,100,${s.a.toFixed(2)})`;
+    ctx.fillRect(x,s.y*H,s.len,1.5);
+  }
+  /* 부유 파편 — 어두운 작은 점 10개, 초저속 표류 */
+  ctx.fillStyle='rgba(40,5,5,0.5)';
+  for(const d of SEA_DEBRIS){
+    let x=(d.x*W+t*d.sp)%W; if(x<0) x+=W;
+    ctx.beginPath(); ctx.arc(x,d.y*H,d.r,0,7); ctx.fill();
   }
 }
 /* ---- IIDX식 세로 7레인 — 중앙 정렬 블록, 노트 상→하 낙하, 하단 판정선+키 컬럼 ---- */
@@ -479,19 +521,6 @@ let rings=[];                   // 판정선 히트 링 {lane, age} — 상한 3
 function hitLane(li){ laneFx[li]=1;
   if(rings.length>=32) rings.shift();
   rings.push({lane:li, age:1}); }
-/* 콤보 = 판정선 통과 누적 note-kind 이벤트 수. 커서(comboCursor)는 전진만 유지하고,
-   역방향 시크(t<comboT)면 노트 시각 배열에서 이진탐색으로 재계산. TIMELINE 은
-   playKst마다 재구축되므로 참조 비교로 테이블/커서를 초기화한다. */
-let comboSrc=null, noteTimes=null, comboCursor=0, comboT=-1;
-function countLE(arr,t){ let lo=0,hi=arr.length;
-  while(lo<hi){ const m=(lo+hi)>>1; if(arr[m]<=t) lo=m+1; else hi=m; } return lo; }
-function comboAt(t){
-  if(comboSrc!==TIMELINE){ comboSrc=TIMELINE; noteTimes=[];
-    for(const e of TIMELINE) if(e.kind==='note') noteTimes.push(e.t);
-    comboCursor=0; comboT=-1; }
-  if(t<comboT) comboCursor=countLE(noteTimes,t);   // 역방향 시크/섹션 점프 — 재계산
-  while(comboCursor<noteTimes.length&&noteTimes[comboCursor]<=t) comboCursor++;
-  comboT=t; return comboCursor; }
 function drawLanes(t){
   const g=geom(), lw=g.laneW, x0=g.x0, judge=g.judge, keybot=g.keybot;
   // 레인 배경 — 교대 반투명 컬럼(짝수 화이트/홀수 블루) + 히트 플래시
@@ -539,19 +568,33 @@ function drawLanes(t){
     ctx.beginPath(); ctx.arc(x0+r.lane*lw+lw/2, judge, 8+(1-r.age)*30, 0, 7);
     ctx.strokeStyle=LANES[r.lane].col; ctx.globalAlpha=r.age*0.8; ctx.lineWidth=2.5;
     ctx.stroke(); ctx.globalAlpha=1; }
-  // 콤보 — 레인 블록 우측(x0+7*laneW+40), COMBO 라벨 + 누적 통과 노트 수
-  const cx=Math.min(x0+7*lw+40, W-160);
-  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
-  ctx.fillStyle='rgba(255,221,68,0.75)'; ctx.font='12px Menlo';
-  ctx.fillText('COMBO',cx,LANE_TOP+26);
-  ctx.fillStyle='#ffdd44'; ctx.font='42px Menlo';
-  ctx.fillText(String(comboAt(t)),cx,LANE_TOP+74);
 }
+/* 제3의 충격 광주 십자 — lighter 합성 3겹(외곽 글로우→중간→백열 코어) + 수면 반사 + 팽창 링.
+   세로 광주: 지평선(H*0.70)→화면 상단 밖(-60), 코어 폭 10px / 가로 바: y=H*0.20, 240×10px */
 function drawCross(a){
-  ctx.save(); ctx.globalAlpha=a; ctx.fillStyle='#ff1a1a';
-  ctx.shadowColor='#ff1a1a'; ctx.shadowBlur=60;
-  ctx.fillRect(W/2-30,H*0.12,60,H*0.76);
-  ctx.fillRect(W*0.2,H*0.42,W*0.6,H*0.16);
+  const hor=H*0.70, cx=W/2, by=H*0.20;
+  ctx.save(); ctx.globalAlpha=a; ctx.globalCompositeOperation='lighter';
+  /* 수면 반사 — 지평선 아래 세로 기둥, 아래로 페이드 (길이 ~H*0.18) */
+  const refl=ctx.createLinearGradient(0,hor,0,hor+H*0.18);
+  refl.addColorStop(0,'rgba(255,120,60,0.15)'); refl.addColorStop(1,'rgba(255,120,60,0)');
+  ctx.fillStyle=refl; ctx.fillRect(cx-15,hor,30,H*0.18);
+  /* 팽창 링 — 지평선 위 수평 확장 (반경 0→W*0.3, 알파 감쇠) */
+  const ra=(1-a)*W*0.3;
+  if(ra>2){ ctx.beginPath(); ctx.ellipse(cx,hor-H*0.02,ra,Math.max(ra*0.06,2),0,0,7);
+    ctx.strokeStyle='rgba(255,200,150,0.25)'; ctx.lineWidth=2; ctx.stroke(); }
+  /* 외곽 글로우 — rgba(255,60,30,0.28) shadowBlur 90 (기둥 폭 90 / 바 두께 60) */
+  ctx.fillStyle='rgba(255,60,30,0.28)';
+  ctx.shadowColor='rgba(255,60,30,1)'; ctx.shadowBlur=90;
+  ctx.fillRect(cx-45,-60,90,hor+60);
+  ctx.fillRect(cx-120,by-30,240,60);
+  /* 중간층 — rgba(255,140,70,0.55) 폭 30 */
+  ctx.shadowBlur=0; ctx.fillStyle='rgba(255,140,70,0.55)';
+  ctx.fillRect(cx-15,-60,30,hor+60);
+  ctx.fillRect(cx-120,by-15,240,30);
+  /* 코어 — rgba(255,245,225,0.95) 백열 폭 10 */
+  ctx.fillStyle='rgba(255,245,225,0.95)';
+  ctx.fillRect(cx-5,-60,10,hor+60);
+  ctx.fillRect(cx-120,by-5,240,10);
   ctx.restore();
 }
 function drawHUD(t,sec,cfg){
