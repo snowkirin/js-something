@@ -16,3 +16,4 @@ coverage/
 .venv/
 assets/stems/*.m4a
 assets/kst_original.*
+assets/pngwing.com.png
