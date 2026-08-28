@@ -50,3 +50,8 @@ test('classifyError는 알 수 없는 오류를 분류한다', () => {
   assert.equal(e.code, 'unknown');
   assert.ok(e.message.includes('yt-dlp'));
 });
+
+test('classifyError는 Usage 문구를 login_required로 오판하지 않는다', () => {
+  const stderr = 'Usage: yt-dlp [OPTIONS] URL [URL...]\n\nyt-dlp: error: You must provide at least one URL.\nType yt-dlp --help to see a list of all options.';
+  assert.equal(classifyError(stderr).code, 'unknown');
+});

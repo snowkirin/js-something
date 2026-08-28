@@ -68,7 +68,7 @@ export function classifyError(stderr: string): ClassifiedError {
   if (text.includes('private video')) {
     return { code: 'private', message: '비공개 영상입니다.', detail };
   }
-  if (text.includes('sign in') || text.includes('age')) {
+  if (text.includes('sign in') || text.includes('age-restricted') || text.includes('age restricted') || text.includes('confirm your age')) {
     return { code: 'login_required', message: '로그인이 필요한 영상입니다. 이 도구는 로그인 다운로드를 지원하지 않습니다.', detail };
   }
   if (text.includes('video unavailable')) {
@@ -148,7 +148,7 @@ export async function runDownload(
   callbacks: DownloadCallbacks,
 ): Promise<DownloadResult> {
   const args = buildDownloadArgs(preset, `${downloadDir}/%(title)s [%(id)s].%(ext)s`);
-  const child = spawn(ytdlpPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(ytdlpPath, [...args, url], { stdio: ['ignore', 'pipe', 'pipe'] });
   let stderr = '';
   let stdoutBuf = '';
   child.stderr.on('data', (chunk: Buffer) => { stderr += String(chunk); });
