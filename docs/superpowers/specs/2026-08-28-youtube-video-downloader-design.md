@@ -36,9 +36,8 @@ topics/youtube-video-downloader/
 ├── extension/            # Chrome 확장 프로그램 (MV3, Vite 빌드 → dist/)
 │   ├── manifest.json
 │   ├── src/
-│   │   ├── background/   # service worker — 현재 탭 URL 조회
-│   │   ├── popup/        # 팝업 UI (프리셋 선택, 진행률, 안내 화면)
-│   │   └── shared/       # YouTube URL 판별 등 공용 로직
+│   │   ├── popup/        # 팝업 UI (프리셋 선택, 진행률, 안내 화면) — background worker 없이 popup이 모든 로직 수행
+│   │   └── shared/       # YouTube URL 판별, 프리셋 목록, 서버 API 클라이언트
 │   └── package.json      # @js-something/youtube-video-downloader-extension
 ├── server/               # yt-dlp 래퍼 서버 (Node 22 + TypeScript + Hono)
 │   └── src/
@@ -108,7 +107,7 @@ youtube-video-downloader/
 
 ## 데이터 흐름
 
-1. YouTube 시청 중 아이콘 클릭 → 팝업이 service worker에 현재 탭 URL 요청 (`activeTab`)
+1. YouTube 시청 중 아이콘 클릭 → 팝업이 `chrome.tabs.query`로 현재 탭 URL 조회 (`activeTab`)
 2. `youtube.com/watch`·`/shorts` 판별 → 자동 인식, 실패 시 팝업에 직접 입력 필드
 3. 팝업 → `GET /api/health` → 서버 꺼짐이면 안내 화면(런처 실행 방법 + 명령어 복사 버튼)
 4. `POST /api/info` → 제목·썸네일·길이 표시
