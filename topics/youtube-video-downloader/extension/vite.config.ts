@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  root: 'src',
   build: {
-    outDir: 'dist',
+    outDir: '../dist',
+    emptyOutDir: true,
     rollupOptions: {
-      input: { popup: 'src/popup/index.html' },
+      input: { popup: 'popup/index.html' },
     },
   },
 });
