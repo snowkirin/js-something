@@ -5,7 +5,8 @@
 ## 실행
 
 `Komm_Susser_Tod_DJMAX.html`을 브라우저로 열면 끝. 첫 재생 클릭 후 스템/사운드폰트 로딩 → 원곡 스템 모드로 시작.
-(스템 파일 `assets/stems/*.m4a`는 gitignore — `scripts/prepare_stems.py` 및 리포트로 재생성 가능)
+**스템 4개(vocals/drums/bass/other)는 base64 data URI로 HTML에 임베딩** — 단일 파일로 어디서든 실행됩니다.
+(HTML이 ~30MB라 초기 로딩이 몇 초 걸릴 수 있습니다)
 
 ## 구성
 
