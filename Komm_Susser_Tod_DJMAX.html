@@ -95,7 +95,7 @@ function ensureAudio(){
     const conv=AC.createConvolver(); conv.buffer=makeHallIR(AC,2.0);
     const wet=AC.createGain(); wet.gain.value=0.32;
     reverbSend.connect(conv); conv.connect(wet); wet.connect(master);
-    setupStems();   // 스템 버스 배선 (Task D — <audio> 요소는 부팅 시 생성·로딩 시작됨)
+    breakbeatGain=AC.createGain(); breakbeatGain.gain.value=BREAKBEAT_GAIN; breakbeatGain.connect(master);   // 코러스 브레이크비트 오버레이 버스 (Web Audio 신스 — 미디어 CORS 무관)
   }
   if(AC.state==='suspended') AC.resume();
   if(!audioReady && !audioUnavailable && !ensureAudio._p){
@@ -154,20 +154,22 @@ function hat(t,open=false,vel=0.35,dest){ const s=AC.createBufferSource(),g=AC.c
   g.gain.setValueAtTime(vel,t); g.gain.exponentialRampToValueAtTime(0.001,t+d);
   s.connect(f); f.connect(g); g.connect(dest||master); s.start(t); s.stop(t+d+0.02); }
 /* ---- 원곡 스템 레이어 (Task D) — 실제 녹음 하이브리드 + 신스 폴백 ---- */
+// 아키텍처 비고 (fix round 2): 스템은 plain <audio> 요소 + el.volume 재생.
+// Chrome file:// 정책상 MediaElementSourceNode 출력이 무음 처리되므로 Web Audio 그래프(버스/분석기)를 스템에 쓰지 않는다.
 // STEM_OFFSET: 원곡 녹음과 플레이어 타임라인의 오프셋(초). 출처: assets/stems/sync.json
 // (commit 6509a36 측정값, t_rec = t_player + 0.48). fetch가 file:// 에서 막히므로 측정치를 상수로 직접 박제.
 const STEM_OFFSET = 0.48;
 const STEM_SRC = { vocals:'assets/stems/vocals.m4a', drums:'assets/stems/drums.m4a',
                    bass:'assets/stems/bass.m4a', other:'assets/stems/other.m4a' };
 const STEM_GAIN   = { vocals:1.0, drums:0.9, bass:0.95, other:0.95 };
-const STEM_DRUM_DUCK = 0.35;  // 코러스(drums:'break') 구간: 실제 드럼 스템 덕 — 브레이크비트 오버레이와 병행
-const BREAKBEAT_GAIN = 0.55;  // 코러스 구간 브레이크비트 오버레이 게인 (breakbeatGain 버스 → master 직결)
+const STEM_DRUM_DUCK = 0.35;  // 코러스(drums:'break') 구간: 실제 드럼 스템 덕 계수 — 브레이크비트 오버레이와 병행
+const BREAKBEAT_GAIN = 0.55;  // 코러스 구간 브레이크비트 오버레이 게인 (breakbeatGain 버스 → master 직결, Web Audio 신스라 CORS 무관)
 const STEM_MUTED_VOICES = ['melody','pianoRH','pianoLH','guitar','strings','choir']; // brass 스탭은 오버레이로 유지
-let stems=null, stemBus=null, breakbeatGain=null, stemMode=false,
-    stemsReady=false, stemFailed=false, lastDrumGain=-1,
-    stemCheckTimer=0, stemChecksLeft=0, stemDecision=Promise.resolve(false);
+let breakbeatGain=null, stemMode=false,
+    stemsReady=false, stemFailed=false, stemDrumDucked=false,
+    stemCheckTimer=0, stemCheckT0=0, stemDecision=Promise.resolve(false);
 const stemEls={};
-(function initStems(){   // 부팅 시 스템 로딩 시작 (MediaElementSource 배선은 ensureAudio 에서 수행)
+(function initStems(){   // 부팅 시 스템 로딩 시작 + 초기 el.volume 세팅
   const host=document.body||document;
   for(const [name,src] of Object.entries(STEM_SRC)){
     const el=document.createElement('audio');
@@ -175,6 +177,7 @@ const stemEls={};
     if(host.appendChild) host.appendChild(el);
     stemEls[name]=el;
   }
+  applyStemVolumes();
   setLoadStatus();
 })();
 (function watchStems(){   // 4개 모두 canplaythrough → 스템 모드 / 하나라도 error → 신스 폴백 확정
@@ -197,10 +200,10 @@ const stemEls={};
     }
   });
 })();
-function setLoadStatus(){   // 모드 상태 표시: '원곡 스템 모드' 준비 완료 / '(신스 모드)' 폴백
+function setLoadStatus(){   // 모드 상태 표시: '(원곡 스템 모드)' 준비 완료 / '(신스 모드)' 폴백
   const el=document.getElementById('load'); if(!el) return;
   el.textContent=(audioUnavailable||stemFailed)?'(신스 모드)'
-    :(stemsReady&&audioReady)?'원곡 스템 모드':'스템 로딩중…';
+    :(stemsReady&&audioReady)?'(원곡 스템 모드)':'스템 로딩중…';
 }
 function refreshStemMode(){   // 스템 모드 확정 — 진입 시 7성부 신스 음소거(브라스 제외), 폴백 시 게인 복구
   const on=audioReady&&stemsReady&&!stemFailed&&!audioUnavailable;
@@ -216,65 +219,53 @@ function applyStemMute(muted){   // 스템 모드 음소거는 게인 0 — 보�
     g.gain.setValueAtTime(muted?0:base, AC.currentTime);
   }
 }
-function setupStems(){   // <audio> → MediaElementSource → 개별 게인 → 스템 버스 → 기존 master→comp 체인 공유
-  if(stems||stemFailed||!AC) return;
-  stems={};
-  stemBus=AC.createGain(); stemBus.gain.value=1; stemBus.connect(master);
-  stemBus._an=AC.createAnalyser(); stemBus._an.fftSize=512;   // CORS 무출력 감지용 스템 버스 RMS
-  stemBus._buf=new Float32Array(stemBus._an.fftSize);
-  stemBus.connect(stemBus._an);
-  breakbeatGain=AC.createGain(); breakbeatGain.gain.value=BREAKBEAT_GAIN; breakbeatGain.connect(master);
+function stemMasterVol(){   // 볼륨 슬라이더값 (0..1) — 스템 el.volume 계산용
+  const v=document.getElementById('vol');
+  return v?Math.max(0,Math.min(1,v.value/100)):0.8;
+}
+function applyStemVolumes(){   // 모든 스템 el.volume = STEM_GAIN × masterVol (드럼은 덕 계수 반영), [0,1] 클램프
+  const mv=stemMasterVol();
   for(const [name,el] of Object.entries(stemEls)){
-    let src=null; try{ src=AC.createMediaElementSource(el); }
-    catch(e){ stemFailed=true; refreshStemMode(); setLoadStatus(); return; }
-    const g=AC.createGain(); g.gain.value=STEM_GAIN[name];
-    src.connect(g); g.connect(stemBus);
-    stems[name]={el, gain:g};
+    const f=(name==='drums'&&stemDrumDucked)?STEM_DRUM_DUCK:1;
+    el.volume=Math.max(0,Math.min(1,STEM_GAIN[name]*f*mv));
   }
 }
+function setStemDrumVolume(ducked){   // 섹션 전이: 실제 드럼 스템 덕(×0.35)/복원(×1) — 상태 변화 시에만 재기록 (중복 기록 가드)
+  if(ducked===stemDrumDucked) return;
+  stemDrumDucked=ducked;
+  applyStemVolumes();
+}
 function startStems(pos){   // 스템 동기 시크: t_rec = t_player + STEM_OFFSET, 클램프 후 play
-  if(!stemMode||!stems) return;
-  lastDrumGain=-1;
-  for(const s of Object.values(stems)){
+  if(!stemMode) return;
+  for(const el of Object.values(stemEls)){
     try{
-      const d=s.el.duration;
-      s.el.currentTime=Math.max(0,Math.min(pos+STEM_OFFSET, isFinite(d)?d:pos+STEM_OFFSET));
-      const p=s.el.play(); if(p&&p.catch) p.catch(()=>{});
+      const d=el.duration;
+      el.currentTime=Math.max(0,Math.min(pos+STEM_OFFSET, isFinite(d)?d:pos+STEM_OFFSET));
+      const p=el.play(); if(p&&p.catch) p.catch(()=>{});
     }catch(e){}
   }
-  setStemDrumGain((SECTION_CFG[stemSectionAt(pos)]||{}).stemDrumDuck?STEM_DRUM_DUCK:STEM_GAIN.drums);
-  armStemSilenceCheck();
+  setStemDrumVolume(!!(SECTION_CFG[stemSectionAt(pos)]||{}).stemDrumDuck);
+  armStemLivenessCheck();
 }
 function pauseStems(){   // 정지/일시정지/섹션점프/자동정지 공용 — 재개 시 startStems 이 리시크
   clearTimeout(stemCheckTimer); stemCheckTimer=0;
-  if(!stems) return;
-  for(const s of Object.values(stems)){ try{ s.el.pause(); }catch(e){} }
+  for(const el of Object.values(stemEls)){ try{ el.pause(); }catch(e){} }
 }
 function stemSectionAt(t){   // SECTIONS 는 buildTimeline 산출물 (스크립트 1 전역)
   for(let i=SECTIONS.length-1;i>=0;i--) if(SECTIONS[i].t0<=t) return SECTIONS[i].name;
   return SECTIONS.length?SECTIONS[0].name:'intro';
 }
-function setStemDrumGain(v){   // 섹션 전이 시 실제 드럼 스템 게인 램프 (코러스 덕 ↔ 복원)
-  if(!stems||!stems.drums||v===lastDrumGain) return;
-  lastDrumGain=v;
-  stems.drums.gain.gain.setTargetAtTime(v,AC.currentTime,0.04);
-}
-function armStemSilenceCheck(){   // file:// CORS 무출력 감지: 재생 시작 1.5s 후 스템 버스 RMS 측정 시작.
-  // 원곡 도입부 첫음(player 2.68s) 이전 무음 오탐 방지 — 무음이면 0.8s 간격 재측정, 6.3s까지 전부 무음일 때만 폴백.
-  if(!stemBus||!stemBus._an) return;
+function armStemLivenessCheck(){   // 재생 개시 ~2s 후 스템 미디어 클럭 생존 확인 (file:// 제한 등으로 요소가 정지해 있으면 폴백).
+  // RMS 분석 폐기(fix round 2) — 미디어 클럭은 음원 무음 구간과 무관하게 항상 전진하므로 단일 체크로 충분.
   clearTimeout(stemCheckTimer);
-  stemChecksLeft=7;
-  stemCheckTimer=setTimeout(checkStemSilence,1500);
+  stemCheckT0=stemEls.vocals?stemEls.vocals.currentTime:0;
+  stemCheckTimer=setTimeout(checkStemLiveness,2000);
 }
-function checkStemSilence(){
+function checkStemLiveness(){
   stemCheckTimer=0;
-  if(!playing||!stemMode||!stemBus||!stemBus._an||!stemBus._an.getFloatTimeDomainData) return;
-  const an=stemBus._an, b=stemBus._buf;
-  an.getFloatTimeDomainData(b);
-  let sum=0; for(let i=0;i<b.length;i++) sum+=b[i]*b[i];
-  if(Math.sqrt(sum/b.length)>1e-3) return;   // 스템 신호 확인 — 정상
-  if(--stemChecksLeft>0){ stemCheckTimer=setTimeout(checkStemSilence,800); return; }
-  fallbackToSynth('스템 무출력 감지 — file:// CORS 차단 추정. 스템 재생은 로컬 서버 필요: `python3 -m http.server` 실행 후 http://localhost:8000/Komm_Susser_Tod_DJMAX.html 접속');
+  if(!playing||!stemMode||!stemEls.vocals) return;   // 정지/일시정지 중엔 판단 스킵
+  if(stemEls.vocals.currentTime-stemCheckT0>0.5) return;   // 스템 정상 진행
+  fallbackToSynth('스템이 진행되지 않음 — file:// 제한 추정. 스템 재생은 로컬 서버 권장: `python3 -m http.server` 실행 후 http://localhost:8000/Komm_Susser_Tod_DJMAX.html 접속');
 }
 function fallbackToSynth(reason){   // 스템 포기 → 기존 7성부 사운드폰트 엔진 게인 복구 후 현재 위치에서 이어 재생
   if(stemFailed&&!stemMode) return;
@@ -368,8 +359,8 @@ function playKst(fromT=0){
       const ev=TIMELINE[schedIdx++], t=playT0+ev.t;
       scheduleEvent(ev, t);
     }
-    if(stemMode&&stems&&stems.drums){   // 섹션 경과 추적 — 코러스 구간 실제 드럼 덕/복원
-      setStemDrumGain((SECTION_CFG[stemSectionAt(AC.currentTime-playT0)]||{}).stemDrumDuck?STEM_DRUM_DUCK:STEM_GAIN.drums);
+    if(stemMode&&stemEls.drums){   // 섹션 경과 추적 — 코러스 구간 실제 드럼 볼륨 덕/복원
+      setStemDrumVolume(!!(SECTION_CFG[stemSectionAt(AC.currentTime-playT0)]||{}).stemDrumDuck);
     }
     if(AC.currentTime-playT0>TOTAL+1){ posT=0; stopKst();
       const bp=document.getElementById('btnPlay'); if(bp) bp.textContent='재생'; }   // 곡 끝 자동 정지 — 처음부터 대기
@@ -410,7 +401,7 @@ function stopKst(){ if(!AC) return; playing=false; clearInterval(timerId);
   btnStop.addEventListener('click', ()=>{ queuedStart=false; btnPlay.disabled=false; stopKst(); posT=0; setBtn('재생'); });
   for(const s of SECTIONS){ const o=document.createElement('option'); o.value=String(s.t0); o.textContent=s.name; sel.appendChild(o); }
   sel.addEventListener('change', ()=>{ stopKst(); posT=+sel.value; if(!queuedStart) gateStart(); });  // 점프한 섹션부터 재생
-  vol.addEventListener('input', ()=>{ if(master) master.gain.setTargetAtTime(vol.value/100*(playing?1:0), AC.currentTime, 0.03); });
+  vol.addEventListener('input', ()=>{ if(master) master.gain.setTargetAtTime(vol.value/100*(playing?1:0), AC.currentTime, 0.03); applyStemVolumes(); });   // 스템 el.volume 도 동기 갱신 (Task D)
   addEventListener('pointerdown',()=>{ if(AC&&AC.state==='suspended')AC.resume(); },{passive:true});   // 첫 제스처에서 오디오 컨텍스트 resume
 })();
 </script>
