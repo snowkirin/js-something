@@ -55,3 +55,16 @@ test('runDownload는 실패를 분류해서 반환한다', async () => {
   assert.equal(result.ok, false);
   assert.equal(result.error?.code, 'bot_check');
 });
+
+test('runInfo는 존재하지 않는 바이너리에서 reject한다 (크래시 아님)', async () => {
+  await assert.rejects(() => runInfo('/nonexistent/yt-dlp-path', 'https://example.com/watch?v=x'));
+});
+
+test('runDownload는 존재하지 않는 바이너리에서 ok:false를 반환한다 (크래시 아님)', async () => {
+  const result = await runDownload('/nonexistent/yt-dlp-path', 'https://example.com/watch?v=x', 'best', '/tmp', {
+    onProgress: () => {},
+    onFilename: () => {},
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error?.code, 'unknown');
+});

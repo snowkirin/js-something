@@ -105,7 +105,19 @@ async function execCapture(bin: string, args: string[]): Promise<{ code: number 
   let stderr = '';
   child.stdout.on('data', (chunk: Buffer) => { stdout += String(chunk); });
   child.stderr.on('data', (chunk: Buffer) => { stderr += String(chunk); });
-  const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
+  const code = await new Promise<number | null>((resolve, reject) => {
+    let settled = false;
+    child.on('close', (c) => {
+      if (settled) return;
+      settled = true;
+      resolve(c);
+    });
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
+  });
   return { code, stdout, stderr };
 }
 
@@ -158,7 +170,25 @@ export async function runDownload(
       }
     }
   });
-  const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
-  if (code === 0) return { ok: true, error: null };
+  const outcome = await new Promise<{ code: number | null } | { spawnError: Error }>((resolve) => {
+    let settled = false;
+    child.on('close', (c) => {
+      if (settled) return;
+      settled = true;
+      resolve({ code: c });
+    });
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      resolve({ spawnError: err });
+    });
+  });
+  if ('spawnError' in outcome) {
+    return {
+      ok: false,
+      error: { code: 'unknown', message: 'yt-dlp 실행에 실패했습니다. 경로를 확인하세요.', detail: outcome.spawnError.message },
+    };
+  }
+  if (outcome.code === 0) return { ok: true, error: null };
   return { ok: false, error: classifyError(stderr) };
 }
