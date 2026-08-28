@@ -187,8 +187,13 @@ const stemEls={};
         if(++ok===names.length){ stemsReady=true; refreshStemMode(); setLoadStatus(); finish('stem');
           console.info('KST 스템 로드 완료 — 원곡 스템 모드 (STEM_OFFSET '+STEM_OFFSET+'s)'); } },{once:true});
       el.addEventListener('error',()=>{
-        stemFailed=true; refreshStemMode(); setLoadStatus(); finish('synth');
-        console.warn('KST 스템 로드 실패 — 신스 모드로 폴백 ('+STEM_SRC[n]+')'); },{once:true});
+        if(stemMode&&(playing||Object.values(stemEls).some(x=>!x.paused))){   // 재생 중 오류: fallbackToSynth 로 스템 정지+신스 이어재생 (I-1 — 미처리 시 스템+신스 이중 재생)
+          fallbackToSynth('KST 스템 재생 오류 — 신스 모드로 폴백 ('+STEM_SRC[n]+')');
+        }else{
+          stemFailed=true; refreshStemMode(); setLoadStatus();
+          console.warn('KST 스템 로드 실패 — 신스 모드로 폴백 ('+STEM_SRC[n]+')');
+        }
+        finish('synth'); },{once:true});
     }
   });
 })();
