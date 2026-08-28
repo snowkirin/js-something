@@ -1,3 +1,7 @@
+import { spawn } from 'node:child_process';
+import type { PresetId } from './presets.js';
+import { presetSortArgs } from './presets.js';
+
 export type ErrorCode = 'login_required' | 'private' | 'bot_check' | 'unavailable' | 'unknown';
 
 export interface VideoInfo {
@@ -81,4 +85,80 @@ export class YtdlpError extends Error {
   ) {
     super(message);
   }
+}
+
+export function buildDownloadArgs(preset: PresetId, outputTemplate: string): string[] {
+  return [
+    ...presetSortArgs(preset),
+    '--merge-output-format', 'mp4',
+    '-o', outputTemplate,
+    '--no-playlist',
+    '--newline',
+    '--progress-template', PROGRESS_TEMPLATE,
+    '--print', 'after_move:filepath',
+  ];
+}
+
+async function execCapture(bin: string, args: string[]): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk: Buffer) => { stdout += String(chunk); });
+  child.stderr.on('data', (chunk: Buffer) => { stderr += String(chunk); });
+  const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
+  return { code, stdout, stderr };
+}
+
+export async function runInfo(ytdlpPath: string, url: string): Promise<VideoInfo> {
+  const { code, stdout, stderr } = await execCapture(ytdlpPath, ['-J', '--no-playlist', url]);
+  if (code !== 0) {
+    const classified = classifyError(stderr);
+    throw new YtdlpError(classified.code, classified.message, classified.detail);
+  }
+  return parseInfoJson(stdout);
+}
+
+export interface DownloadCallbacks {
+  onProgress(sample: ProgressSample): void;
+  onFilename(filename: string): void;
+}
+
+export interface DownloadResult {
+  ok: boolean;
+  error: ClassifiedError | null;
+}
+
+export async function runDownload(
+  ytdlpPath: string,
+  url: string,
+  preset: PresetId,
+  downloadDir: string,
+  callbacks: DownloadCallbacks,
+): Promise<DownloadResult> {
+  const args = buildDownloadArgs(preset, `${downloadDir}/%(title)s [%(id)s].%(ext)s`);
+  const child = spawn(ytdlpPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  let stderr = '';
+  let stdoutBuf = '';
+  child.stderr.on('data', (chunk: Buffer) => { stderr += String(chunk); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    stdoutBuf += String(chunk);
+    let newlineIdx = stdoutBuf.indexOf('\n');
+    while (newlineIdx !== -1) {
+      const line = stdoutBuf.slice(0, newlineIdx);
+      stdoutBuf = stdoutBuf.slice(newlineIdx + 1);
+      newlineIdx = stdoutBuf.indexOf('\n');
+      const sample = parseProgressLine(line);
+      if (sample) {
+        callbacks.onProgress(sample);
+        continue;
+      }
+      const trimmed = line.trim();
+      if (trimmed && !trimmed.startsWith('[') && !trimmed.startsWith(PROGRESS_PREFIX.trim())) {
+        callbacks.onFilename(trimmed);
+      }
+    }
+  });
+  const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
+  if (code === 0) return { ok: true, error: null };
+  return { ok: false, error: classifyError(stderr) };
 }
