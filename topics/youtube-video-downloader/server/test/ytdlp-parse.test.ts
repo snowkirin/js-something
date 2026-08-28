@@ -33,6 +33,10 @@ test('classifyError는 봇 차단을 감지한다', () => {
   assert.equal(e.code, 'bot_check');
 });
 
+test('연령제한 안내 문구는 login_required로 분류된다', () => {
+  assert.equal(classifyError('Sign in to confirm your age').code, 'login_required');
+});
+
 test('classifyError는 비공개 영상을 감지한다', () => {
   assert.equal(classifyError('ERROR: Private video. Sign in if you have been granted access.').code, 'private');
 });

@@ -121,3 +121,21 @@ test('download와 info는 서버에 yt-dlp가 없으면 503을 반환한다', as
   assert.equal(download.status, 503);
   await t.close();
 });
+
+test('chrome-extension이 아닌 Origin은 403으로 거부된다', async () => {
+  const app = createApp({ ytdlpPath: null, ffmpegPath: null, downloadDir: '/tmp/yvd-test' });
+  const res = await app.request('/api/health', { headers: { origin: 'https://evil.example' } });
+  assert.equal(res.status, 403);
+});
+
+test('Host가 127.0.0.1/localhost가 아니면 403으로 거부된다', async () => {
+  const app = createApp({ ytdlpPath: null, ffmpegPath: null, downloadDir: '/tmp/yvd-test' });
+  const res = await app.request('/api/health', { headers: { host: 'attacker.example:8765' } });
+  assert.equal(res.status, 403);
+});
+
+test('Origin 없는 요청(curl)은 통과한다', async () => {
+  const app = createApp({ ytdlpPath: null, ffmpegPath: null, downloadDir: '/tmp/yvd-test' });
+  const res = await app.request('/api/health');
+  assert.equal(res.status, 200);
+});

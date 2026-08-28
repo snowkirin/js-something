@@ -14,6 +14,18 @@ export function createApp(ctx: AppContext): Hono {
   const app = new Hono();
   const runner = new JobRunner();
 
+  app.use('*', async (c, next) => {
+    const origin = c.req.header('origin');
+    if (origin && !origin.startsWith('chrome-extension://')) {
+      return c.json({ error: 'forbidden_origin' }, 403);
+    }
+    const host = c.req.header('host');
+    if (host && !host.startsWith('127.0.0.1:') && !host.startsWith('localhost:') && host !== '127.0.0.1' && host !== 'localhost') {
+      return c.json({ error: 'forbidden_host' }, 403);
+    }
+    await next();
+  });
+
   app.get('/api/health', (c) =>
     c.json({ ok: true, ytdlp: ctx.ytdlpPath !== null, ffmpeg: ctx.ffmpegPath !== null, downloadDir: ctx.downloadDir }),
   );

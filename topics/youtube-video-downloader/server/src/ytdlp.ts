@@ -62,13 +62,16 @@ export function parseInfoJson(raw: string): VideoInfo {
 export function classifyError(stderr: string): ClassifiedError {
   const text = stderr.toLowerCase();
   const detail = stderr.trim().split('\n').slice(-5).join('\n');
+  if (text.includes('confirm your age') || text.includes('age-restricted') || text.includes('age restricted')) {
+    return { code: 'login_required', message: '로그인이 필요한 영상입니다. 이 도구는 로그인 다운로드를 지원하지 않습니다.', detail };
+  }
   if (text.includes('sign in to confirm')) {
     return { code: 'bot_check', message: 'YouTube가 요청을 차단했습니다. yt-dlp를 업데이트하세요(setup.mjs 재실행).', detail };
   }
   if (text.includes('private video')) {
     return { code: 'private', message: '비공개 영상입니다.', detail };
   }
-  if (text.includes('sign in') || text.includes('age-restricted') || text.includes('age restricted') || text.includes('confirm your age')) {
+  if (text.includes('sign in')) {
     return { code: 'login_required', message: '로그인이 필요한 영상입니다. 이 도구는 로그인 다운로드를 지원하지 않습니다.', detail };
   }
   if (text.includes('video unavailable')) {
