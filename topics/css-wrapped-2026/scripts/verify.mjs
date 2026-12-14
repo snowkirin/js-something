@@ -3,7 +3,11 @@
 // (or the full app with --app) in a real Chrome and reports detect() results,
 // console errors and a screenshot per feature.
 //
-//   PLAYWRIGHT_CORE=/abs/node_modules/playwright-core node scripts/verify.mjs [--app] [--out dir] [id|features/x.js ...]
+//   PLAYWRIGHT_CORE=/abs/node_modules/playwright-core node scripts/verify.mjs [--app] [--dpr n] [--out dir] [id|features/x.js ...]
+//
+// --dpr sets the device pixel ratio (default 2, like most laptop screens; bugs that only show on
+// high-density displays, such as canvas scaling, stay hidden at 1). It uses Chrome's real scale
+// flag: Playwright's emulated deviceScaleFactor did not reproduce a drawElementImage scaling bug.
 //
 // CHROME_PATH overrides the browser (default: macOS Google Chrome).
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -18,7 +22,9 @@ const args = process.argv.slice(2);
 const app = args.includes('--app');
 const outIdx = args.indexOf('--out');
 const out = resolve(outIdx >= 0 ? args[outIdx + 1] : join(tmpdir(), 'cssw-verify'));
-const filters = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--out');
+const dprIdx = args.indexOf('--dpr');
+const dpr = dprIdx >= 0 ? Number(args[dprIdx + 1]) : 2;
+const filters = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--out' && args[i - 1] !== '--dpr');
 const fileFilters = filters.filter((a) => a.endsWith('.js'));
 const idFilters = filters.filter((a) => !a.endsWith('.js'));
 
@@ -61,13 +67,19 @@ try {
   process.exit(2);
 }
 const executablePath = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const browser = await pw.chromium.launch({ executablePath, headless: true });
+const [width, height] = app ? [1440, 900] : [1000, 700];
+const browser = await pw.chromium.launch({
+  executablePath,
+  headless: true,
+  args: [`--force-device-scale-factor=${dpr}`, `--window-size=${width},${height}`],
+});
+const context = await browser.newContext({ viewport: null });
 mkdirSync(out, { recursive: true });
 
 let failures = loadErrors.length;
 const rows = [];
 for (const f of features) {
-  const page = await browser.newPage({ viewport: app ? { width: 1440, height: 900 } : { width: 1000, height: 700 } });
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {
@@ -82,13 +94,19 @@ for (const f of features) {
     const doc = CSSW.buildDoc(f.demo);
     writeFileSync(join(out, `${f.id}.html`), doc);
     const sb = CSSW.sandboxFor(f);
-    const host = `<!DOCTYPE html><style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style><iframe id="p"${sb ? ` sandbox="${sb}"` : ''}></iframe><script>p.srcdoc=${JSON.stringify(doc).replace(/<\//g, '<\\/')};</script>`;
+    const host = `<!DOCTYPE html><style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style><iframe id="p"${sb ? ` sandbox="${sb}"` : ''}></iframe><script>window.__bridgeErrors=[];addEventListener('message',(e)=>{if(e.source===p.contentWindow&&e.data?.cssw==='console'&&e.data.level==='error')__bridgeErrors.push(e.data.args.join(' '))});p.srcdoc=${JSON.stringify(doc).replace(/<\//g, '<\\/')};</script>`;
     const file = join(out, `${f.id}.host.html`);
     writeFileSync(file, host);
     url = pathToFileURL(file).href;
   }
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForTimeout(1500);
+  // Errors raised as window 'error' events in the preview (a ResizeObserver loop, say) never reach
+  // the console; the preview's bridge forwards them, so read them where the bridge delivers them.
+  const bridged = await page.evaluate(() =>
+    window.__bridgeErrors ?? [...document.querySelectorAll('#consoleList li.log-error')].map((li) => li.textContent),
+  );
+  for (const e of bridged) errors.push(`preview error: ${e}`);
   let detected;
   try {
     // The preview is the host's only iframe. Match it by position, not URL: Playwright reports
@@ -103,7 +121,7 @@ for (const f of features) {
   await page.screenshot({ path: join(out, `${f.id}${app ? '.app' : ''}.png`) });
   await page.close();
   if (errors.length) failures++;
-  rows.push({ id: f.id, chrome: f.chrome, detect: detected, errors });
+  rows.push({ id: f.id, chrome: f.chrome, detect: detected, errors: [...new Set(errors)] });
 }
 await browser.close();
 
