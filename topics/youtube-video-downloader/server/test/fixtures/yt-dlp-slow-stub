@@ -1,0 +1,4 @@
+#!/bin/sh
+sleep 2
+echo '@@P@@|1|1|1|0'
+echo '/tmp/yvd-stub/slow.mp4'

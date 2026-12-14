@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>YouTube 다운로드</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <main id="app">
+      <section id="screen-checking" class="screen">
+        <p class="muted">확인 중…</p>
+      </section>
+
+      <section id="screen-server-off" class="screen hidden">
+        <h1>서버가 꺼져 있습니다</h1>
+        <p>배포 폴더의 런처를 실행하세요.</p>
+        <ul class="plain">
+          <li>macOS: <code>start-mac.command</code> 더블클릭</li>
+          <li>Windows: <code>start-windows.bat</code> 더블클릭</li>
+        </ul>
+        <div class="row">
+          <button id="btn-retry" class="primary">다시 확인</button>
+          <button id="btn-copy-cmd">명령어 복사</button>
+        </div>
+      </section>
+
+      <section id="screen-setup" class="screen hidden">
+        <h1>구성요소가 부족합니다</h1>
+        <p id="setup-detail" class="muted"></p>
+        <p>배포 폴더에서 <code>node setup.mjs</code>를 실행한 뒤 서버를 다시 시작하세요.</p>
+        <button id="btn-retry-setup" class="primary">다시 확인</button>
+      </section>
+
+      <section id="screen-ready" class="screen hidden">
+        <img id="thumb" class="thumb hidden" alt="" />
+        <h1 id="video-title" class="title"></h1>
+        <p id="video-meta" class="muted"></p>
+        <div id="url-row" class="hidden">
+          <input id="url-input" type="url" placeholder="YouTube 링크를 붙여넣으세요" />
+          <button id="btn-load-url" class="primary">가져오기</button>
+        </div>
+        <div id="preset-list" class="presets"></div>
+        <button id="btn-download" class="primary wide" disabled>다운로드</button>
+        <p id="ready-error" class="error hidden"></p>
+      </section>
+
+      <section id="screen-progress" class="screen hidden">
+        <h1>다운로드 중…</h1>
+        <div class="bar"><div id="bar-fill" class="bar-fill"></div></div>
+        <p id="progress-text" class="muted"></p>
+        <p class="muted small">팝업을 닫아도 다운로드는 계속됩니다.</p>
+      </section>
+
+      <section id="screen-done" class="screen hidden">
+        <h1>다운로드 완료</h1>
+        <p id="done-filename" class="filename"></p>
+        <p class="muted">파일은 다운로드 폴더에 저장되었습니다.</p>
+      </section>
+
+      <section id="screen-error" class="screen hidden">
+        <h1>다운로드 실패</h1>
+        <p id="error-message"></p>
+        <details class="hidden" id="error-detail-box">
+          <summary>자세히</summary>
+          <pre id="error-detail"></pre>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

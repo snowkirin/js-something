@@ -51,9 +51,11 @@ pnpm --filter @js-something/hello-typescript start
 
 ## 현재 주제
 
+- [`css-wrapped-2026`](topics/css-wrapped-2026): Chrome CSS Wrapped 2026의 33개 웹 UI 기능을 한국어 설명과 편집 가능한 데모로 살펴보는 CodePen 스타일 정적 플레이그라운드
 - [`hello-typescript`](topics/hello-typescript): TypeScript 함수, 직접 실행, 테스트, 빌드의 최소 예제
 - [`i18n-runtime-sync`](topics/i18n-runtime-sync): Google Sheet에서 검증된 번역을 GitHub와 단일 Next.js Node 런타임에 반영하는 예제
 - [`json-render-demo`](topics/json-render-demo): json-render(Generative UI)로 디자인 시스템 컴포넌트를 Catalog에 등록해 AI가 다이나믹한 UI를 생성하는 예제
+- [`youtube-video-downloader`](topics/youtube-video-downloader): Chrome 확장 프로그램 + 로컬 yt-dlp 서버로 YouTube 영상을 화질 프리셋으로 다운로드하는 도구
 
 `i18n-runtime-sync` 주제를 실행하려면 저장소 루트에서 다음 명령을 사용합니다.
 

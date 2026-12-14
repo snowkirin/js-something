@@ -1,0 +1,2 @@
+#!/bin/sh
+echo '{"id":"stub123","title":"스텁 영상","duration":212,"thumbnail":"https://i.ytimg.com/vi/stub123/hqdefault.jpg","uploader":"스텁 채널"}'

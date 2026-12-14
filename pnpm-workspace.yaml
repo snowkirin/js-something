@@ -1,5 +1,7 @@
 packages:
   - 'topics/*'
+  - 'topics/*/server'
+  - 'topics/*/extension'
 
 ignoredBuiltDependencies:
   - esbuild

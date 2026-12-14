@@ -1,0 +1,20 @@
+{
+  "offset": 0.48,
+  "driftSecPerMin": 0.08,
+  "durationSec": 467.687,
+  "anchors": {
+    "piano": [
+      3.16,
+      3.37
+    ],
+    "bass": [
+      15.0,
+      15.21
+    ],
+    "vocal": [
+      53.29,
+      53.59
+    ]
+  },
+  "convention": "t_rec = t_player + offset (+ drift)"
+}
