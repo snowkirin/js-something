@@ -1,3 +1,0 @@
-#!/bin/sh
-echo 'ERROR: Sign in to confirm you are not a bot.' >&2
-exit 1

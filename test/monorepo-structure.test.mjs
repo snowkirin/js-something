@@ -29,10 +29,10 @@ test('루트 패키지가 도구 버전과 재귀 명령을 고정한다', async
   });
 });
 
-test('워크스페이스는 topics 하위 패키지와 중첩 server·extension을 검색한다', async () => {
+test('워크스페이스는 apps 하위 패키지를 검색한다', async () => {
   assert.equal(
     await readText('pnpm-workspace.yaml'),
-    "packages:\n  - 'topics/*'\n  - 'topics/*/server'\n  - 'topics/*/extension'\n\nignoredBuiltDependencies:\n  - esbuild\n",
+    "packages:\n  - 'apps/*'\n\nignoredBuiltDependencies:\n  - esbuild\n",
   );
 });
 
@@ -45,7 +45,7 @@ test('생성물과 로컬 전용 파일을 Git에서 제외한다', async () => 
   }
 });
 
-test('README가 설치와 주제 실행 및 추가 방법을 설명한다', async () => {
+test('README가 설치와 워크스페이스 명령 및 앱 추가 방법을 설명한다', async () => {
   const readme = await readText('README.md');
 
   for (const requiredText of [
@@ -53,8 +53,7 @@ test('README가 설치와 주제 실행 및 추가 방법을 설명한다', asyn
     'pnpm typecheck',
     'pnpm test',
     'pnpm build',
-    'pnpm --filter @js-something/hello-typescript dev',
-    'topics/<kebab-case-name>',
+    'apps/<kebab-case-name>',
   ]) {
     assert.ok(readme.includes(requiredText), `README is missing: ${requiredText}`);
   }
