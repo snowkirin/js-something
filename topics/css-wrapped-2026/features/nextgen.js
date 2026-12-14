@@ -963,7 +963,10 @@ if (!('content' in HTMLCanvasElement.prototype)) {
     ctx.shadowBlur = 24;
     ctx.shadowOffsetY = 10;
     // 실제 폼을 그립니다. 클릭과 포커스 위치도 그려진 자리에 맞춰집니다.
-    ctx.drawElementImage(card, -card.offsetWidth / 2, -card.offsetHeight / 2);
+    // 폼 스냅샷은 기기 픽셀 크기라서, 위에서 CSS 픽셀로 맞춘 배율과 겹치지 않도록 그릴 크기를 CSS 픽셀로 지정합니다.
+    const cardW = card.offsetWidth;
+    const cardH = card.offsetHeight;
+    ctx.drawElementImage(card, -cardW / 2, -cardH / 2, cardW, cardH);
     ctx.shadowColor = 'transparent';
     stamps.forEach(drawStamp);
     ctx.restore();

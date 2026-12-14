@@ -374,7 +374,7 @@ kbd {
 
 /* work area */
 .work {
-  --split: 0.5;
+  --split: 0.4;
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
@@ -785,6 +785,8 @@ body.desc-off .desc { display: none; }
 
 /* ---------- wide-only behaviour ---------- */
 @media (min-width: 760px) {
+  .pane-head { height: 32px; }
+  .code > .hl, .code > textarea { padding-top: 8px; }
   .pane[data-collapsed="true"] { flex: 0 0 auto; }
   .pane[data-collapsed="true"] .code { display: none; }
   .work[data-layout="top"] .pane[data-collapsed="true"] { width: 40px; }

@@ -20,6 +20,8 @@
   const CONSOLE_LIMIT = 300;
   const SPLIT_MIN = 0.15;
   const SPLIT_MAX = 0.85;
+  // Editors' share of the work area; under half so the preview gets the larger part.
+  const SPLIT_DEFAULT = 0.4;
   const APP_TITLE = 'CSS Wrapped 2026 플레이그라운드';
 
   const $ = (id) => document.getElementById(id);
@@ -73,7 +75,7 @@
       autorun: typeof p.autorun === 'boolean' ? p.autorun : true,
       desc: typeof p.desc === 'boolean' ? p.desc : true,
       collapsed: Object.fromEntries(LANGS.map((l) => [l, c[l] === true])),
-      split: typeof p.split === 'number' && p.split >= SPLIT_MIN && p.split <= SPLIT_MAX ? p.split : 0.5,
+      split: typeof p.split === 'number' && p.split >= SPLIT_MIN && p.split <= SPLIT_MAX ? p.split : SPLIT_DEFAULT,
       tab: LANGS.includes(p.tab) ? p.tab : 'html',
       consoleOpen: p.consoleOpen === true,
       hintSeen: p.hintSeen === true,
@@ -832,7 +834,7 @@
       ui.splitter.addEventListener('pointerup', end);
       ui.splitter.addEventListener('pointercancel', end);
     });
-    ui.splitter.addEventListener('dblclick', () => setPref('split', 0.5));
+    ui.splitter.addEventListener('dblclick', () => setPref('split', SPLIT_DEFAULT));
     ui.splitter.addEventListener('keydown', (e) => {
       const step = e.shiftKey ? 0.1 : 0.05;
       const grow = prefs.layout === 'right' ? -1 : 1;
@@ -846,7 +848,7 @@
       if (delta) next = prefs.split + delta;
       else if (e.key === 'Home') next = SPLIT_MIN;
       else if (e.key === 'End') next = SPLIT_MAX;
-      else if (e.key === 'Enter') next = 0.5;
+      else if (e.key === 'Enter') next = SPLIT_DEFAULT;
       if (next === undefined) return;
       e.preventDefault();
       setPref('split', clampSplit(next));

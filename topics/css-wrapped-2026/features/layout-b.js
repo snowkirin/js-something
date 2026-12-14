@@ -404,16 +404,19 @@ function stats(list) {
   return counts.length + '줄 · 줄별 항목 수 ' + counts.join(' / ');
 }
 
-function update() {
-  out.textContent = range.value + 'px';
-  for (const list of document.querySelectorAll('.tags')) {
-    list.style.setProperty('--w', range.value + 'px');
-    list.nextElementSibling.textContent = stats(list);
-  }
-}
+const lists = document.querySelectorAll('.tags');
 
-range.addEventListener('input', update);
-new ResizeObserver(update).observe(document.body);`,
+range.addEventListener('input', () => {
+  out.textContent = range.value + 'px';
+  for (const list of lists) list.style.setProperty('--w', range.value + 'px');
+});
+
+// 목록의 크기가 바뀌면(슬라이더, 미리보기 창 크기) 통계를 다시 셉니다.
+// 통계 문단은 목록 밖에 있으므로, 여기서 글자를 바꿔도 관찰 중인 목록의 크기는 바뀌지 않습니다.
+const observer = new ResizeObserver((entries) => {
+  for (const { target } of entries) target.nextElementSibling.textContent = stats(target);
+});
+for (const list of lists) observer.observe(list);`,
     },
   },
   {
