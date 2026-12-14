@@ -15,30 +15,41 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pw = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const chrome = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' };
-const url = (id) => `${pathToFileURL(join(root, 'index.html')).href}#${id}`;
+/** @param {string} id @param {Plant} [plant] */
+const url = (id, plant) =>
+  `${pathToFileURL(join(root, 'index.html')).href}${plant ? `?plant=${encodeURIComponent(JSON.stringify(plant))}` : ''}#${id}`;
 
 const browser = await pw.chromium.launch({ ...chrome, headless: true });
 const results = [];
 const pageErrors = [];
 
-// Each check gets a fresh context, so storage never leaks from one check to the next.
+/**
+ * Storage to set up before the app's first script runs: an optional tab id for sessionStorage and
+ * localStorage entries (age turns into an `at` that many milliseconds ago).
+ * @typedef {{ tab?: string, entries?: { key: string, value: object, age?: number }[] }} Plant
+ */
+
+// Each check gets a fresh context, so storage never leaks from one check to the next. A check that
+// needs stored state plants it with the first page it opens; nothing else has written to that
+// context yet, so no earlier document's writes can race with it.
 async function check(name, fn) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  // Plants localStorage entries before the page's scripts run, once, when a check asks for it.
   await context.addInitScript(() => {
     if (window !== window.top) return; // previews run it too, and sandboxed ones have no storage
-    const plant = sessionStorage.getItem('__plant');
-    if (!plant) return;
-    sessionStorage.removeItem('__plant');
-    for (const { key, value, age } of JSON.parse(plant)) {
-      const v = age === undefined ? value : { ...value, at: Date.now() - age };
-      localStorage.setItem(key.replace('<tab>', sessionStorage.getItem('cssw:tab') ?? ''), JSON.stringify(v));
+    const plant = new URLSearchParams(location.search).get('plant');
+    if (!plant || sessionStorage.getItem('__planted')) return; // once per tab, not on reloads
+    sessionStorage.setItem('__planted', '1');
+    const { tab, entries = [] } = JSON.parse(plant);
+    if (tab) sessionStorage.setItem('cssw:tab', tab);
+    for (const { key, value, age } of entries) {
+      localStorage.setItem(key, JSON.stringify(age === undefined ? value : { ...value, at: Date.now() - age }));
     }
   });
-  const open = async (id) => {
+  /** @param {string} id @param {Plant} [plant] */
+  const open = async (id, plant) => {
     const page = await context.newPage();
     page.on('pageerror', (e) => pageErrors.push(`${name}: ${e.message}`));
-    await page.goto(url(id));
+    await page.goto(url(id, plant));
     await page.waitForSelector('#frameHost > *');
     return page;
   };
@@ -65,13 +76,15 @@ const caret = (page, sel, at) =>
     const i = end ? t.value.length : 0;
     t.setSelectionRange(i, i);
   }, at === 'end');
-/** @param {{ key: string, value: unknown, age?: number }[]} entries key may contain <tab> */
 const current = (page, id) => page.waitForSelector(`a[href="#${id}"][aria-current="page"]`);
-const plantAndReload = async (page, entries) => {
-  await page.evaluate((p) => sessionStorage.setItem('__plant', p), JSON.stringify(entries));
-  await page.reload();
-  await page.waitForSelector('#frameHost > *');
-};
+const demoHtml = (page, id) => page.evaluate((i) => CSSW.features.find((f) => f.id === i).demo.html, id);
+/** The toast's state, to compare and to print when a check fails. */
+const toast = (page) =>
+  page.evaluate(() => ({
+    hidden: document.getElementById('toast').hidden,
+    message: document.getElementById('toastMsg').textContent,
+    action: document.getElementById('toastAction').textContent,
+  }));
 
 await check('editing reruns the preview and saves a draft; reset and undo restore code', async (open) => {
   const page = await open('focusgroup');
@@ -98,24 +111,29 @@ await check('editing reruns the preview and saves a draft; reset and undo restor
   assert.equal(await value(page, '#ed-css'), css, 'native undo takes the indent back');
 });
 
-await check('a draft of an older original shows a notice whose action loads the current original', async (open) => {
-  const page = await open('focusgroup');
-  const original = await value(page, '#ed-html');
-  const old = { html: '<p>old draft</p>', css: '', js: '' };
+const oldDraft = { html: '<p>old draft</p>', css: '', js: '' };
 
-  await plantAndReload(page, [{ key: 'cssw:draft:focusgroup', value: { ...old, base: 'not-this-original' } }]);
-  assert.equal(await value(page, '#ed-html'), old.html, 'the reader still sees their draft');
-  assert.equal(await page.$eval('#toast', (t) => t.hidden), false);
-  assert.match(await page.$eval('#toastMsg', (t) => t.textContent), /원래 코드가 바뀌었습니다/);
+await check('a draft of an older original keeps a notice open while editing; its action loads the current original', async (open) => {
+  const page = await open('focusgroup', {
+    entries: [{ key: 'cssw:draft:focusgroup', value: { ...oldDraft, base: 'not-this-original' } }],
+  });
+  assert.equal(await value(page, '#ed-html'), oldDraft.html, 'the reader still sees their draft');
+  let t = await toast(page);
+  assert.ok(!t.hidden && /원래 코드가 바뀌었습니다/.test(t.message), `notice shown: ${JSON.stringify(t)}`);
   await caret(page, '#ed-html', 'end');
   await page.keyboard.type(' ');
-  assert.equal(await page.$eval('#toast', (t) => t.hidden), false, 'editing leaves the notice open');
+  t = await toast(page);
+  assert.equal(t.hidden, false, `editing leaves the notice open: ${JSON.stringify(t)}`);
   await page.click('#toastAction');
-  assert.equal(await value(page, '#ed-html'), original, 'the action loads the current original');
-  assert.equal(await page.$eval('#toastAction', (b) => b.textContent), '실행 취소', 'and offers undo');
+  assert.equal(await value(page, '#ed-html'), await demoHtml(page, 'focusgroup'), 'the action loads the current original');
+  t = await toast(page);
+  assert.equal(t.action, '실행 취소', `and offers undo: ${JSON.stringify(t)}`);
+});
 
-  await plantAndReload(page, [{ key: 'cssw:draft:focusgroup', value: old }]);
-  assert.match(await page.$eval('#toastMsg', (t) => t.textContent), /바뀌었을 수 있습니다/, 'a draft without its original says it may be stale');
+await check('a draft saved without its original says the example may have changed', async (open) => {
+  const page = await open('focusgroup', { entries: [{ key: 'cssw:draft:focusgroup', value: oldDraft }] });
+  const t = await toast(page);
+  assert.ok(!t.hidden && /바뀌었을 수 있습니다/.test(t.message), `notice shown: ${JSON.stringify(t)}`);
 });
 
 await check('the hang marker belongs to one tab and is kept only while a same-origin preview is live', async (open) => {
@@ -143,26 +161,30 @@ await check('the hang marker belongs to one tab and is kept only while a same-or
   await page.reload();
   await page.waitForSelector('#frameHost > *');
   assert.equal(await has(page, '#skippedRun'), false, 'a normal reload runs the demo');
+});
 
-  // This tab's own marker from a load that never exited normally: skip, then clear it.
-  await plantAndReload(page, [{ key: 'cssw:pending:<tab>', value: { id: 'navigation-source' }, age: 0 }]);
+await check("this tab's marker from a load that never exited normally skips the autorun", async (open) => {
+  const page = await open('navigation-source', {
+    tab: 'tab-under-test',
+    entries: [{ key: 'cssw:pending:tab-under-test', value: { id: 'navigation-source' }, age: 0 }],
+  });
   assert.equal(await has(page, '#skippedRun'), true, 'own marker skips the autorun');
   assert.equal(await ownMarker(page), null, 'the skipped notice clears the marker');
   await page.click('#skippedRun');
-  await page.waitForFunction(() => document.querySelector('#frameHost iframe'));
+  await page.waitForSelector('#frameHost iframe');
   assert.equal((await ownMarker(page))?.id, 'navigation-source', 'running it marks it again');
+});
 
-  // Another tab that keeps rewriting its marker is alive: leave it alone and run.
+await check("another tab's marker skips the autorun only once that tab stops rewriting it", async (open) => {
   const live = { key: 'cssw:pending:other-live', value: { id: 'navigation-source' }, age: 1000 };
-  await plantAndReload(page, [live]);
+  const page = await open('navigation-source', { entries: [live] });
   assert.equal(await has(page, '#skippedRun'), false, "a live tab's marker does not skip here");
   assert.notEqual(await stored(page, live.key), null, 'and is not removed');
 
-  // A marker nobody rewrote for a while belongs to a tab that hung or was killed.
   const orphan = { key: 'cssw:pending:other-dead', value: { id: 'navigation-source' }, age: 60000 };
-  await plantAndReload(page, [orphan]);
-  assert.equal(await has(page, '#skippedRun'), true, 'an orphaned marker skips the autorun');
-  assert.equal(await stored(page, orphan.key), null, 'and is removed');
+  const next = await open('navigation-source', { entries: [orphan] });
+  assert.equal(await has(next, '#skippedRun'), true, 'an orphaned marker skips the autorun');
+  assert.equal(await stored(next, orphan.key), null, 'and is removed');
 });
 
 await check('search, prev/next, layout, splitter, description toggle and skip link', async (open) => {
