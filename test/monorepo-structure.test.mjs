@@ -30,10 +30,7 @@ test('루트 패키지가 도구 버전과 재귀 명령을 고정한다', async
 });
 
 test('워크스페이스는 apps 하위 패키지를 검색한다', async () => {
-  assert.equal(
-    await readText('pnpm-workspace.yaml'),
-    "packages:\n  - 'apps/*'\n\nignoredBuiltDependencies:\n  - esbuild\n",
-  );
+  assert.equal(await readText('pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n");
 });
 
 test('생성물과 로컬 전용 파일을 Git에서 제외한다', async () => {
