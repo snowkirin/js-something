@@ -695,6 +695,7 @@ body.desc-off .desc { display: none; }
 }
 .notice > .ic { margin-top: 2px; color: var(--warn); }
 .notice strong { display: block; color: var(--warn); font-weight: 600; }
+.desc-note { margin-top: 8px; color: var(--fg-3); font-size: 13px; line-height: 1.6; overflow-wrap: break-word; }
 .desc-text { margin-top: 14px; color: var(--fg-2); font-size: 14.5px; line-height: 1.8; overflow-wrap: break-word; }
 .desc h3 { margin-top: 26px; font-size: 14px; font-weight: 700; color: var(--fg); }
 .desc code, .notice code {

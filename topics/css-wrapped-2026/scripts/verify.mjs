@@ -108,11 +108,11 @@ for (const f of features) {
     window.__bridgeErrors ?? [...document.querySelectorAll('#consoleList li.log-error')].map((li) => li.textContent),
   );
   for (const e of bridged) errors.push(`preview error: ${e}`);
+  // The preview is the host's only iframe. Match it by position, not URL: Playwright reports
+  // an out-of-process (sandboxed) frame's URL as about:blank. The Frame object survives navigation.
+  const preview = page.mainFrame().childFrames()[0];
   let detected;
   try {
-    // The preview is the host's only iframe. Match it by position, not URL: Playwright reports
-    // an out-of-process (sandboxed) frame's URL as about:blank.
-    const preview = page.mainFrame().childFrames()[0];
     if (!preview) throw new Error('preview iframe not found');
     detected = await preview.evaluate(`(${f.detect.toString()})()`);
   } catch (e) {
@@ -121,12 +121,11 @@ for (const f of features) {
   }
   await page.screenshot({ path: join(out, `${f.id}${app ? '.app' : ''}.png`) });
   // A link to a fragment must keep the preview on its own document.
-  const preview = page.mainFrame().childFrames()[0];
   const frag = await preview?.$('a[href^="#"], area[href^="#"]').catch(() => null);
   if (frag) {
     await frag.click({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(400);
-    const where = await page.mainFrame().childFrames()[0]?.evaluate(() => location.href).catch((e) => `unreadable (${e.message})`);
+    const where = await preview.evaluate(() => location.href).catch((e) => `unreadable (${e.message})`);
     if (!String(where).startsWith('about:srcdoc')) errors.push(`fragment link left the preview: ${where}`);
   }
   await page.close();

@@ -216,13 +216,20 @@
   }
 
   const highlighters = { html: highlightHTML, css: highlightCSS, js: highlightJS };
-  const highlight = (lang, src) => (highlighters[lang] ?? esc)(src);
+  const highlight = (lang, src) => highlighters[lang](src);
 
-  // ---------- inline rich text: authored strings may carry <code>, <strong>, <kbd> ----------
-  const FOREIGN_TAG = /<(?!\/?(?:code|strong|kbd|em|b|i|br)\b)/i;
-  function setRich(node, s) {
-    if (FOREIGN_TAG.test(s)) node.textContent = s;
-    else node.innerHTML = s;
+  /** A rich field: registry.js validated that its only markup is <code>, <strong> and <kbd>. */
+  function richEl(tag, className, html) {
+    const node = el(tag, className);
+    node.innerHTML = html;
+    return node;
+  }
+
+  /** The text a rich field reads as: tags dropped, entities decoded. */
+  function plainText(html) {
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    return t.content.textContent;
   }
 
   // ---------- environment ----------
@@ -238,7 +245,8 @@
   function detect(f) {
     try {
       return !!f.detect();
-    } catch {
+    } catch (err) {
+      console.error(`[CSSW] ${f.id}: detect() threw`, err);
       return false;
     }
   }
@@ -357,7 +365,7 @@
           a.href = `#${f.id}`;
           const ok = supported.get(f.id);
           const sup = el('span', `sup ${ok ? 'sup-yes' : 'sup-no'}`);
-          sup.title = ok ? '이 브라우저에서 지원됨' : '이 브라우저는 지원하지 않음';
+          sup.title = ok ? '이 브라우저에서 지원됨' : '이 브라우저에서 지원하지 않음';
           sup.append(icon(ok ? 'check' : 'x'), el('span', 'sr-only', ok ? '지원됨,' : '지원하지 않음,'));
           const text = el('span', 'side-text');
           text.append(el('span', 'side-ko', f.ko));
@@ -367,7 +375,7 @@
           a.append(sup, text, edited);
           li.append(a);
           list.append(li);
-          sideItems.set(f.id, { li, a, edited, haystack: [f.ko, f.name, f.tagline].join('\n').toLowerCase() });
+          sideItems.set(f.id, { li, a, edited, haystack: [f.ko, f.name, plainText(f.tagline)].join('\n').toLowerCase() });
         }
         section.append(title, list);
         catGroups.push({ section, count, items });
@@ -555,22 +563,25 @@
       const tag = el('span', level === 'log' ? 'log-level sr-only' : 'log-level', LEVEL_LABEL[level]);
       li.append(tag, el('span', 'log-msg', args.join(' ')));
       ui.consoleList.append(li);
-      if (ui.consoleList.children.length > CONSOLE_LIMIT) ui.consoleList.firstElementChild.remove();
       if (level === 'error') errorCount++;
+      if (ui.consoleList.children.length > CONSOLE_LIMIT) {
+        const oldest = ui.consoleList.firstElementChild;
+        if (oldest.classList.contains('log-error')) errorCount--;
+        oldest.remove();
+      }
       paintCount();
       ui.consoleBody.scrollTop = ui.consoleBody.scrollHeight;
+    }
+
+    function run() {
+      startRun(0);
     }
 
     /**
      * A fresh iframe per run: no history entries pile up, and late messages from the old document
      * are ignored. Sandboxed previews run out of process, so a runaway loop cannot freeze the host.
      * A same-origin preview shares the host's thread, so it is recorded as pending until it loads.
-     */
-    function run() {
-      startRun(0);
-    }
-
-    /**
+     *
      * Chrome can hand a new sandboxed preview to the process of one that just hung and keep it
      * there for about 10 s (measured in Chrome 158); a frame stuck that way never loads. Every demo
      * loads in well under 1 s, so a sandboxed run without a load event after STUCK_MS is re-run,
@@ -657,54 +668,42 @@
     function renderDesc(f) {
       const ok = supported.get(f.id);
       const body = [];
-      body.push(el('p', 'desc-cat', catKo.get(f.cat) ?? ''));
+      body.push(el('p', 'desc-cat', catKo.get(f.cat)));
       const h2 = el('h2', '', f.ko);
       h2.id = 'descTitle';
       body.push(h2);
       const name = el('p', 'desc-name');
       name.append(el('code', '', f.name));
       body.push(name);
-      const tagline = el('p', 'desc-tagline');
-      setRich(tagline, f.tagline);
-      body.push(tagline);
+      body.push(richEl('p', 'desc-tagline', f.tagline));
 
       const badges = el('div', 'badges');
       if (f.chrome != null) badges.append(el('span', 'chip', `Chrome ${f.chrome}`));
       const sup = el('span', `chip ${ok ? 'chip-yes' : 'chip-no'}`);
-      sup.append(icon(ok ? 'check' : 'x'), el('span', '', ok ? '이 브라우저에서 지원됨' : '이 브라우저는 지원하지 않습니다'));
+      sup.append(icon(ok ? 'check' : 'x'), el('span', '', ok ? '이 브라우저에서 지원됨' : '이 브라우저에서 지원하지 않음'));
       badges.append(sup);
       body.push(badges);
+      if (f.detectNote) body.push(richEl('p', 'desc-note', f.detectNote));
 
       if (f.simulated) {
         const note = el('div', 'notice');
         note.setAttribute('role', 'note');
         const text = el('div');
-        const p = el('p');
-        setRich(p, f.simulated);
-        text.append(el('strong', '', '미리보기 안내'), p);
+        text.append(el('strong', '', '미리보기 안내'), richEl('p', '', f.simulated));
         note.append(icon('info'), text);
         body.push(note);
       }
 
-      for (const para of f.body ?? []) {
-        const p = el('p', 'desc-text');
-        p.innerHTML = para;
-        body.push(p);
-      }
+      for (const para of f.body) body.push(richEl('p', 'desc-text', para));
 
-      if (f.syntax?.length) {
+      if (f.syntax.length) {
         body.push(el('h3', '', '핵심 문법'));
         for (const s of f.syntax) body.push(snippet(s.lang, s.code));
       }
 
-      if (f.fallback) {
-        body.push(el('h3', '', '지원하지 않는 브라우저에서는'));
-        const p = el('p', 'desc-text');
-        setRich(p, f.fallback);
-        body.push(p);
-      }
+      body.push(el('h3', '', '지원하지 않는 브라우저에서는'), richEl('p', 'desc-text', f.fallback));
 
-      if (f.links?.length) {
+      if (f.links.length) {
         body.push(el('h3', '', '더 알아보기'));
         const ul = el('ul', 'links');
         for (const link of f.links) {
@@ -728,7 +727,7 @@
       const box = el('div', 'snippet');
       box.dataset.lang = lang;
       const head = el('div', 'snippet-head');
-      const label = LANG_LABEL[lang] ?? lang;
+      const label = LANG_LABEL[lang];
       const copy = el('button', 'icon-btn');
       copy.type = 'button';
       copy.setAttribute('aria-label', `${label} 문법 예시 복사`);
