@@ -138,3 +138,70 @@ test('the accompaniment marks chord changes and section starts in seconds', asyn
   perf.chords.forEach((c, i) => i && assert.notEqual(c.label, perf.chords[i - 1].label, `repeated chord marker at ${c.t}`));
   assert.deepEqual(plain(perf.sections.find((s) => s.label === '후렴')), {t: 80, label: '후렴'});
 });
+
+const vlq = (n) => {
+  const out = [n & 0x7f];
+  while ((n >>= 7)) out.unshift((n & 0x7f) | 0x80);
+  return out;
+};
+const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const ascii = (s) => [...Buffer.from(s, 'utf8')];
+const chunk = (tag, data) => [...ascii(tag), ...u32(data.length), ...data];
+/** A Standard MIDI File from a header (format, division) and raw track bytes. */
+const smf = (format, division, tracks) =>
+  new Uint8Array([...chunk('MThd', [0, format, 0, tracks.length, division >> 8, division & 255]), ...tracks.flatMap((t) => chunk('MTrk', t))]).buffer;
+
+// PPQ 480. Conductor: 120 BPM, then 60 BPM from tick 960 (1 s), with a marker there.
+const conductor = [
+  0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20, // tempo 500000 µs per quarter
+  0x00, 0xff, 0x03, 0x04, ...ascii('Test'), // track name, ignored
+  ...vlq(960), 0xff, 0x51, 0x03, 0x0f, 0x42, 0x40, // tempo 1000000 µs per quarter
+  0x00, 0xff, 0x06, ascii('후렴').length, ...ascii('후렴'), // marker
+  0x00, 0xff, 0x2f, 0x00,
+];
+const piano = [
+  0x00, 0xf0, 0x05, 0x7e, 0x7f, 0x09, 0x01, 0xf7, // sysex (GM reset), skipped
+  0x00, 0x90, 0x3c, 0x64, // C4 on
+  0x00, 0x40, 0x50, // running status: E4 on
+  0x00, 0x30, 0x46, // C3 on
+  0x00, 0x24, 0x5a, // C2 on
+  ...vlq(480), 0x80, 0x40, 0x40, // tick 480: E4 note-off
+  0x00, 0x90, 0x3c, 0x00, // C4 note-on with velocity 0, a note-off
+  0x00, 0x43, 0x64, // running status: G4 on
+  0x00, 0x99, 0x26, 0x64, // drum on channel 10, ignored
+  0x00, 0x89, 0x26, 0x00,
+  ...vlq(480), 0x90, 0x43, 0x50, // tick 960: G4 on again while the first G4 sounds
+  ...vlq(480), 0x43, 0x00, // tick 1440: ends the first G4
+  ...vlq(480), 0x43, 0x00, // tick 1920: ends the second G4
+  0x00, 0x30, 0x00, 0x00, 0x24, 0x00, // C3 and C2 off
+  0x00, 0xff, 0x2f, 0x00,
+];
+
+test('a format 1 MIDI file reads into seconds and parts', async () => {
+  const GooseMidi = await load(['midi.js'], 'GooseMidi');
+  const perf = GooseMidi.parse(smf(1, 480, [conductor, piano]), 'test.mid');
+  const notes = perf.notes.map((n) => [n.t, n.d, n.midi, Math.round(n.vel * 127), n.part]);
+  assert.deepEqual(plain(notes), [
+    [0, 3, 36, 90, 'bass'],
+    [0, 3, 48, 70, 'harmony'],
+    [0, 0.5, 60, 100, 'harmony'],
+    [0, 0.5, 64, 80, 'lead'],
+    [0.5, 1.5, 67, 100, 'lead'],
+    [1, 2, 67, 80, 'lead'],
+  ]);
+  assert.equal(perf.duration, 3);
+  assert.deepEqual(plain(perf.sections), [{t: 1, label: '후렴'}]);
+  assert.deepEqual(plain(perf.chords), []);
+  assert.equal(perf.title, 'test.mid');
+  assert.equal(perf.fadeOutFrom, null);
+});
+
+test('MIDI files the reader cannot play are refused with a reason', async () => {
+  const {parse, MidiError} = await load(['midi.js'], 'GooseMidi');
+  const refused = (reason) => (e) => e instanceof MidiError && e.reason === reason;
+  assert.throws(() => parse(smf(1, 0xe728, [conductor, piano]), 'smpte.mid'), refused('smpte'));
+  assert.throws(() => parse(new TextEncoder().encode('not a midi file at all').buffer, 'a.txt'), refused('not-midi'));
+  const cut = smf(0, 480, [piano]).slice(0, 30);
+  assert.throws(() => parse(cut, 'cut.mid'), refused('truncated'));
+  assert.throws(() => parse(smf(1, 480, [conductor]), 'tempo-only.mid'), refused('empty'));
+});

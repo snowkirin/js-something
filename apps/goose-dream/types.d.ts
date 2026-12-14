@@ -68,6 +68,9 @@ interface Marker {
   label: string;
 }
 
+/** Why a MIDI file was refused; each has a Korean message for the UI. */
+type MidiErrorReason = 'not-midi' | 'truncated' | 'smpte' | 'format' | 'empty';
+
 /**
  * One playable piece: the built-in accompaniment or a loaded MIDI file. Not named Performance,
  * because a global interface of that name would merge into the DOM's window.performance type.
