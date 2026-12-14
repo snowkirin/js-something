@@ -42,9 +42,38 @@ test('CSS Wrapped 2026 records keep the source category counts', async () => {
   assert.deepEqual(counts, {ui: 2, interaction: 11, layout: 11, productivity: 6, nextgen: 3});
 });
 
+/** Every script index.html loads, in its order. */
+async function pageScripts() {
+  const html = await readFile(new URL('index.html', appRoot), 'utf8');
+  const files = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+  return Promise.all(files.map(async (file) => ({file, code: await readFile(new URL(file, appRoot), 'utf8')})));
+}
+
+test('index.html loads every feature and shell file, each after the files it uses', async () => {
+  const scripts = await pageScripts();
+  const loaded = new Set(scripts.map((s) => s.file));
+  for (const dir of ['features', 'shell']) {
+    for (const f of await readdir(new URL(`${dir}/`, appRoot))) {
+      if (f.endsWith('.js')) assert.ok(loaded.has(`${dir}/${f}`), `index.html does not load ${dir}/${f}`);
+    }
+  }
+  assert.equal(scripts.at(-1).file, 'app.js', 'app.js runs last');
+  // Every other script only defines things at load time, so running them in page order in one
+  // context fails exactly when a file uses a global that a later file defines.
+  const ctx = {console: {...console, error() {}}};
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  for (const {file, code} of scripts.slice(0, -1)) {
+    assert.doesNotThrow(() => vm.runInContext(code, ctx, {filename: file}), file);
+  }
+  for (const name of ['ShellUtil', 'ShellHighlight', 'ShellDrafts', 'ShellLayout', 'ShellEditors', 'ShellPreview', 'ShellSidebar', 'ShellDesc']) {
+    assert.equal(vm.runInContext(`typeof ${name}`, ctx), 'object', name);
+  }
+});
+
 // A head tag anywhere in a published page, even inside an attribute, blocks sharing it.
-test('CSS Wrapped 2026 sources contain no literal head tag', async () => {
-  for (const {file, code} of await sources()) {
+test('CSS Wrapped 2026 page scripts contain no literal head tag', async () => {
+  for (const {file, code} of await pageScripts()) {
     assert.doesNotMatch(code, /<head[\s>/]/i, file);
   }
 });

@@ -1,0 +1,15 @@
+{
+  // Type-checks the page's classic scripts against types.d.ts and their JSDoc. Nothing is emitted:
+  // the page still runs the source files directly.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "target": "es2024",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": [],
+    "skipLibCheck": true
+  },
+  "include": ["types.d.ts", "registry.js", "features/*.js", "shell/*.js", "app.js"]
+}

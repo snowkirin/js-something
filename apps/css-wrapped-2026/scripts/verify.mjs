@@ -3,13 +3,14 @@
 // (or the full app with --app) in a real Chrome and reports detect() results,
 // console errors and a screenshot per feature.
 //
-//   PLAYWRIGHT_CORE=/abs/node_modules/playwright-core node scripts/verify.mjs [--app] [--dpr n] [--out dir] [id|features/x.js ...]
+//   pnpm verify [--app] [--dpr n] [--out dir] [id|features/x.js ...]
 //
 // --dpr sets the device pixel ratio (default 2, like most laptop screens; bugs that only show on
 // high-density displays, such as canvas scaling, stay hidden at 1). It uses Chrome's real scale
 // flag: Playwright's emulated deviceScaleFactor did not reproduce a drawElementImage scaling bug.
 //
-// CHROME_PATH overrides the browser (default: macOS Google Chrome).
+// Runs the Google Chrome installed on the machine (Playwright's "chrome" channel); CHROME_PATH
+// overrides it with another executable. PLAYWRIGHT_CORE points at a playwright-core outside this app.
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -63,13 +64,13 @@ let pw;
 try {
   pw = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 } catch {
-  console.error('playwright-core not found: set PLAYWRIGHT_CORE to its absolute path');
+  console.error('playwright-core not found: run pnpm install, or set PLAYWRIGHT_CORE to its absolute path');
   process.exit(2);
 }
-const executablePath = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const chrome = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' };
 const [width, height] = app ? [1440, 900] : [1000, 700];
 const browser = await pw.chromium.launch({
-  executablePath,
+  ...chrome,
   headless: true,
   args: [`--force-device-scale-factor=${dpr}`, `--window-size=${width},${height}`],
 });

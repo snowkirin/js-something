@@ -1,38 +1,11 @@
 /**
- * Data contract shared by the app shell (app.js), every features/*.js file,
+ * Feature registry shared by the app shell (shell/*.js, app.js), every features/*.js file,
  * and scripts/verify.mjs. Classic script: it must also run from file://.
- *
- * Rich fields (tagline, body paragraphs, fallback, simulated, detectNote) are rendered as HTML.
- * Their only markup is <code>, <strong> and <kbd> without attributes; any other < is written as
- * &lt;. name, ko and link labels are plain text and may contain < literally.
- *
- * @typedef {'ui'|'interaction'|'layout'|'productivity'|'nextgen'} CategoryKey
- * @typedef {'html'|'css'|'js'} Lang
- * @typedef {{ label: string, href: string }} Link
- * @typedef {{ html: string, css: string, js: string }} Code
- *
- * @typedef {Object} Feature
- * @property {string} id         kebab-case slug, unique; doubles as location.hash
- * @property {CategoryKey} cat
- * @property {string} name       original English name as written on chrome.dev
- * @property {string} ko         Korean title
- * @property {string} tagline    one Korean sentence: what it does
- * @property {number|null} chrome  Chrome version stated by the source, else null
- * @property {() => boolean} detect  feature test, runs in the host page and in the preview
- * @property {string[]} body     Korean paragraphs
- * @property {{ lang: Lang, code: string }[]} syntax  minimal snippets from the source
- * @property {string} fallback   Korean: what unsupported browsers do and how to cope
- * @property {string} [simulated] Korean: why the preview can only approximate the feature
- * @property {string} [detectNote] Korean, shown under the support badge: what detect() cannot tell
- *   apart, for records whose test only checks that a related property parses
- * @property {Code} demo         editable demo, rendered by buildDoc into the preview iframe
- * @property {Link[]} links      original CodePen demo first, then MDN / spec / articles
- * @property {true} [sameOrigin] run the preview without `sandbox`, sharing the host's origin and
- *   thread. Only for demos that need behavior an opaque origin disables (Navigation API events,
- *   responsive iframe sizing); measured in Chrome 158.
- *   Every other preview gets `sandbox`, which isolates it so a runaway loop cannot freeze the host.
+ * The record types (Feature, Code, Category, Lang) and their rules are in types.d.ts;
+ * validate() enforces the same rules at runtime.
  */
 (() => {
+  /** @type {Category[]} */
   const categories = [
     { key: 'ui', ko: '기본 UI 컴포넌트', en: 'Foundational UI Components' },
     { key: 'interaction', ko: '동적 인터랙션', en: 'Dynamic Interactions' },
@@ -43,12 +16,13 @@
   const catKeys = categories.map((c) => c.key);
   const langs = ['html', 'css', 'js'];
   const RICH_TAG = /<\/?(?:code|strong|kbd)>/g;
+  /** @param {unknown} s */
   const text = (s) => typeof s === 'string' && s.trim() !== '';
 
   /** @type {Feature[]} */
   const features = [];
 
-  /** @param {Feature} f @returns {string[]} problems, empty when the record is valid */
+  /** @param {any} f a record of unknown shape @returns {string[]} problems, empty when the record is valid */
   function validate(f) {
     const p = [];
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.id ?? '')) p.push(`bad id ${f.id}`);
@@ -59,16 +33,16 @@
     if (!(f.sameOrigin === undefined || f.sameOrigin === true)) p.push('sameOrigin must be true or absent');
     for (const k of ['name', 'ko', 'tagline', 'fallback']) if (!text(f[k])) p.push(`${k} must be a non-empty string`);
     for (const k of ['simulated', 'detectNote']) if (!(f[k] === undefined || text(f[k]))) p.push(`${k} must be a non-empty string or absent`);
-    const body = Array.isArray(f.body) && f.body.length && f.body.every((s) => typeof s === 'string');
+    const body = Array.isArray(f.body) && f.body.length && f.body.every((/** @type {unknown} */ s) => typeof s === 'string');
     if (!body) p.push('body must be a non-empty array of strings');
-    if (!(Array.isArray(f.syntax) && f.syntax.every((s) => langs.includes(s?.lang) && typeof s.code === 'string'))) {
+    if (!(Array.isArray(f.syntax) && f.syntax.every((/** @type {any} */ s) => langs.includes(s?.lang) && typeof s.code === 'string'))) {
       p.push('syntax must be an array of { lang: html|css|js, code: string }');
     }
-    if (!(Array.isArray(f.links) && f.links.every((l) => typeof l?.label === 'string' && typeof l.href === 'string' && l.href.startsWith('https://')))) {
+    if (!(Array.isArray(f.links) && f.links.every((/** @type {any} */ l) => typeof l?.label === 'string' && typeof l.href === 'string' && l.href.startsWith('https://')))) {
       p.push('links must be an array of { label: string, href: https://... }');
     }
     const rich = [['tagline', f.tagline], ['fallback', f.fallback], ['simulated', f.simulated], ['detectNote', f.detectNote]];
-    if (body) f.body.forEach((s, i) => rich.push([`body[${i}]`, s]));
+    if (body) f.body.forEach((/** @type {string} */ s, /** @type {number} */ i) => rich.push([`body[${i}]`, s]));
     for (const [k, s] of rich) {
       if (typeof s === 'string' && s.replace(RICH_TAG, '').includes('<')) p.push(`${k} has markup other than <code>, <strong>, <kbd> (write &lt;)`);
     }
