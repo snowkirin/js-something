@@ -69,15 +69,21 @@
   const base = '*,*::before,*::after{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}';
 
   /**
+   * A srcdoc document inherits the host's base URL, so a href="#x" link would load the host
+   * page inside the preview. A base element cannot fix that: the hosted page's CSP sets
+   * base-uri 'none'. Instead, a link to a fragment gets the preview's own URL for the duration
+   * of the click, which keeps the navigation in the document and keeps the link as its source.
+   */
+  const fragmentLinks = `document.addEventListener('click',(e)=>{const a=e.target.closest?.('a[href^="#"],area[href^="#"]');if(!a)return;const h=a.getAttribute('href');a.setAttribute('href',location.href.split('#')[0]+h);setTimeout(()=>a.setAttribute('href',h))},true);`;
+
+  /**
    * Builds the preview document, meant for iframe.srcdoc. No literal head tag: the parser
    * infers it, and a head tag inside an attribute blocks outside sharing of a published page.
-   * A srcdoc document inherits the host's base URL, so without the base element a
-   * href="#x" link would load the host page inside the preview.
    * @param {Code} code
    */
   function buildDoc({ html, css, js }) {
     const safeJs = js.replace(/<\/script/gi, '<\\/script');
-    return `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="about:srcdoc"><script>${bridge}</script><style>${base}</style><style>${css}</style><body>${html}<script>${safeJs}</script></body></html>`;
+    return `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>${bridge}${fragmentLinks}</script><style>${base}</style><style>${css}</style><body>${html}<script>${safeJs}</script></body></html>`;
   }
 
   /**

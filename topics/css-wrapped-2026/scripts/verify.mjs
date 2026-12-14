@@ -94,7 +94,8 @@ for (const f of features) {
     const doc = CSSW.buildDoc(f.demo);
     writeFileSync(join(out, `${f.id}.html`), doc);
     const sb = CSSW.sandboxFor(f);
-    const host = `<!DOCTYPE html><style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style><iframe id="p"${sb ? ` sandbox="${sb}"` : ''}></iframe><script>window.__bridgeErrors=[];addEventListener('message',(e)=>{if(e.source===p.contentWindow&&e.data?.cssw==='console'&&e.data.level==='error')__bridgeErrors.push(e.data.args.join(' '))});p.srcdoc=${JSON.stringify(doc).replace(/<\//g, '<\\/')};</script>`;
+    // base-uri 'none' mirrors the hosted page's CSP, which the srcdoc preview inherits.
+    const host = `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="base-uri 'none'"><style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style><iframe id="p"${sb ? ` sandbox="${sb}"` : ''}></iframe><script>window.__bridgeErrors=[];addEventListener('message',(e)=>{if(e.source===p.contentWindow&&e.data?.cssw==='console'&&e.data.level==='error')__bridgeErrors.push(e.data.args.join(' '))});p.srcdoc=${JSON.stringify(doc).replace(/<\//g, '<\\/')};</script>`;
     const file = join(out, `${f.id}.host.html`);
     writeFileSync(file, host);
     url = pathToFileURL(file).href;
@@ -119,6 +120,15 @@ for (const f of features) {
     errors.push(`detect threw: ${e.message}`);
   }
   await page.screenshot({ path: join(out, `${f.id}${app ? '.app' : ''}.png`) });
+  // A link to a fragment must keep the preview on its own document.
+  const preview = page.mainFrame().childFrames()[0];
+  const frag = await preview?.$('a[href^="#"], area[href^="#"]').catch(() => null);
+  if (frag) {
+    await frag.click({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const where = await page.mainFrame().childFrames()[0]?.evaluate(() => location.href).catch((e) => `unreadable (${e.message})`);
+    if (!String(where).startsWith('about:srcdoc')) errors.push(`fragment link left the preview: ${where}`);
+  }
   await page.close();
   if (errors.length) failures++;
   rows.push({ id: f.id, chrome: f.chrome, detect: detected, errors: [...new Set(errors)] });
