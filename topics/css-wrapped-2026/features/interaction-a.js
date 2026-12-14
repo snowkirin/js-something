@@ -7,6 +7,8 @@ CSSW.add([
     tagline: '내용이 넘치지 않는 스크롤 컨테이너에서도 스크롤 체이닝을 막아 줍니다.',
     chrome: 144,
     detect: () => CSS.supports('overscroll-behavior', 'contain'),
+    detectNote:
+      '스크롤되지 않는 컨테이너에서도 동작하는 새 방식은 기능 감지로 구분할 수 없습니다. 그래서 이 배지는 <code>overscroll-behavior</code> 속성 지원 여부만 나타내며, Chrome 144 이전 브라우저에서도 지원으로 표시됩니다.',
     body: [
       '스크롤 컨테이너에 <code>overscroll-behavior: contain</code>을 지정하면, 스크롤이 끝에 닿았을 때 바깥 요소까지 이어서 스크롤되는 현상인 <strong>스크롤 체이닝</strong>을 막을 수 있습니다. 그런데 지금까지는 컨테이너가 실제로 스크롤될 수 있을 때에만 이 속성이 동작했습니다. 다시 말해 내용이 1픽셀 이상 넘쳐야 했습니다.',
       'Chrome 144부터는 스크롤되지 않는 스크롤 컨테이너에도 <code>overscroll-behavior</code>가 적용됩니다. 내용이 아직 넘치지 않는 <code>overflow: auto</code> 요소나 <code>overflow: hidden</code> 요소가 여기에 해당합니다. 작은 변화처럼 보이지만, 덕분에 모달 <code>&lt;dialog&gt;</code>가 열려 있는 동안 루트 요소에 <code>overflow: hidden</code>을 지정하지 않고도 뒤 페이지가 스크롤되지 않게 만들 수 있습니다.',
@@ -455,7 +457,24 @@ document.querySelectorAll('.subject').forEach((card) => {
     ko: '스크롤 상태 쿼리의 scrolled 지원',
     tagline: '가장 최근에 스크롤한 방향에 따라 하위 요소의 스타일을 바꿉니다.',
     chrome: 144,
-    detect: () => CSS.supports('container-type', 'scroll-state'),
+    detect: () => {
+      // CSS.supports() cannot test a container query feature, so apply one for real:
+      // an unscrolled scroll-state container matches scrolled: none only where the feature exists.
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('@container scroll-state(scrolled: none) { .cssw-scrolled-probe { --cssw-scrolled: 1; } }');
+      const box = document.createElement('div');
+      box.style.cssText = 'position: absolute; width: 10px; height: 10px; overflow: auto; visibility: hidden; container-type: scroll-state';
+      const probe = box.appendChild(document.createElement('i'));
+      probe.className = 'cssw-scrolled-probe';
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      document.body.append(box);
+      try {
+        return getComputedStyle(probe).getPropertyValue('--cssw-scrolled').trim() === '1';
+      } finally {
+        box.remove();
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+      }
+    },
     body: [
       'Chrome 144에서 <code>scroll-state</code> 컨테이너 쿼리에 <code>scrolled</code> 기능이 추가되었습니다. 이 쿼리를 사용하면 <code>container-type: scroll-state</code>가 지정된 컨테이너에서 가장 최근에 어느 방향으로 스크롤했는지 감지할 수 있습니다.',
       '마지막으로 아래쪽으로 스크롤했다면 값은 <code>bottom</code>(논리 값으로는 <code>block-end</code>)입니다. 그 밖에도 <code>top</code>(<code>block-start</code>), <code>left</code>(<code>inline-start</code>), <code>right</code>(<code>inline-end</code>)와 축 단위 값인 <code>x</code>, <code>y</code>, <code>block</code>, <code>inline</code>이 있습니다. 컨테이너를 아직 스크롤하지 않았다면 값은 <code>none</code>입니다.',
@@ -484,7 +503,7 @@ header {
       },
     ],
     fallback:
-      '<code>@container scroll-state(scrolled: bottom)</code>을 지원하지 않는 브라우저에서는 쿼리가 참이 되지 않으므로, 스크롤해도 헤더가 제자리에 그대로 남아 있습니다. 헤더의 기본 상태를 “보이는 상태”로 두었기 때문에 별도의 대체 코드 없이도 사용하는 데 문제가 없습니다. 참고로 <code>scrolled</code> 기능 자체는 <code>CSS.supports()</code>로 감지할 수 없으므로, 이 페이지는 <code>container-type: scroll-state</code> 지원 여부로 대신 확인합니다.',
+      '<code>@container scroll-state(scrolled: bottom)</code>을 지원하지 않는 브라우저에서는 쿼리가 참이 되지 않으므로, 스크롤해도 헤더가 제자리에 그대로 남아 있습니다. 헤더의 기본 상태를 “보이는 상태”로 두었기 때문에 별도의 대체 코드 없이도 사용하는 데 문제가 없습니다. 참고로 <code>scrolled</code> 기능 자체는 <code>CSS.supports()</code>로 감지할 수 없으므로, 이 페이지는 화면 밖에 스크롤되지 않은 <code>scroll-state</code> 컨테이너를 잠시 만들고, <code>@container scroll-state(scrolled: none)</code> 규칙이 실제로 적용되는지 확인해서 지원 여부를 판단합니다.',
     links: [
       { label: '원본 데모 (CodePen)', href: 'https://codepen.io/editor/web-dot-dev/pen/01a1f89a-6e6e-7b63-88b7-abb8f6379419/3e94b617c5373fa9374866ac45499518' },
       { label: 'MDN 문서', href: 'https://developer.mozilla.org/docs/Web/CSS/Guides/Conditional_rules/Container_scroll-state_queries#using_scrolled_queries' },

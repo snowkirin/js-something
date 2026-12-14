@@ -4,14 +4,16 @@ CSSW.add([
     cat: 'nextgen',
     name: 'Out-of-order Streaming',
     ko: '순서와 무관한 HTML 스트리밍',
-    tagline: '<template for>를 사용하면 JavaScript 없이 나중에 도착한 HTML로 앞쪽의 자리 표시자를 채울 수 있습니다.',
+    tagline: '<code>&lt;template for&gt;</code>를 사용하면 JavaScript 없이 나중에 도착한 HTML로 앞쪽의 자리 표시자를 채울 수 있습니다.',
     chrome: null,
     detect: () => 'htmlFor' in HTMLTemplateElement.prototype,
+    simulated:
+      '미리보기는 실제 네트워크 응답을 받는 대신, 늦게 도착하는 HTML을 <code>streamAppendHTMLUnsafe()</code>로 앨범 끝에 조각 단위로 추가해서 스트리밍을 흉내 냅니다.',
     body: [
       'HTML은 원래 위에서 아래로 순서대로 전달되고 처리됩니다. 그래서 페이지 위쪽에 들어갈 내용이 서버에서 늦게 준비되면, 그 뒤의 HTML까지 모두 기다리게 하거나 JavaScript로 나중에 끼워 넣어야 했습니다. 올해 HTML에 기본 패치 기능이 추가되어 <strong>순서와 무관한(out-of-order) 스트리밍</strong>이 가능해졌습니다.',
       '먼저 처리 명령(processing instruction) 형태의 자리 표시자를 둡니다. 단독 마커 <code>&lt;?marker name="my-marker"&gt;</code>를 쓰거나, 시작 마커와 끝 마커(<code>&lt;?start name="my-marker"&gt;</code>와 <code>&lt;?end&gt;</code>) 사이에 임시 내용을 넣을 수 있습니다. 그리고 HTML의 뒤쪽에 <code>&lt;template for="my-marker"&gt;</code>를 넣으면, 브라우저가 템플릿의 내용을 이름이 같은 마커 위치로 옮겨서 마커를 교체하고 <code>&lt;template&gt;</code>는 제거합니다.',
       '이 기능을 활용하면 느린 동적 콘텐츠를 기다리지 않고 HTML을 먼저 보낸 뒤 나중에 채워 넣을 수 있습니다. 또한 첫 렌더링에 필요한 HTML을 먼저 스트리밍하고, 수백 KB에 이르는 내비게이션 메가 메뉴처럼 처음에는 보이지 않는 내용을 나중에 패치할 수도 있습니다. 프레임워크가 직접 구현하던 아일랜드 아키텍처를 기본 기능 위에 구축할 수도 있습니다.',
-      '데모는 사진 앨범의 뼈대를 먼저 보여 주고, 데이터베이스 조회가 오래 걸리는 사진들을 무작위 순서로 늦게 스트리밍합니다. 미리보기는 HTML을 한 번에 파싱하므로, 늦게 도착하는 부분은 <code>streamAppendHTMLUnsafe()</code>로 앨범 끝에 조각 단위로 흘려보내서 실제 네트워크 스트리밍을 흉내 냅니다. 패치 자체는 JavaScript가 아니라 HTML 파서가 수행합니다. 부제목은 HTML 안에 있는 <code>&lt;template for&gt;</code>만으로 채워집니다.',
+      '데모는 사진 앨범의 뼈대를 먼저 보여 주고, 데이터베이스 조회가 오래 걸리는 사진들을 무작위 순서로 늦게 스트리밍합니다. 패치 자체는 JavaScript가 아니라 HTML 파서가 수행합니다. 부제목은 HTML 안에 있는 <code>&lt;template for&gt;</code>만으로 채워지므로 <code>&lt;template for&gt;</code>만 지원하면 되고, 사진을 늦게 스트리밍하는 부분에는 <code>streamAppendHTMLUnsafe()</code> 메서드도 필요합니다.',
     ],
     syntax: [
       {
@@ -52,10 +54,7 @@ CSSW.add([
     <button type="button" id="replay" disabled>다시 스트리밍</button>
   </div>
 
-  <p class="notice" id="notice" hidden>
-    이 브라우저는 &lt;template for&gt; 패치나 HTML 스트리밍 메서드를 지원하지 않으므로
-    사진 자리에 임시 내용만 표시됩니다.
-  </p>
+  <p class="notice" id="notice" hidden></p>
 
   <ol class="grid">
     <li><?start name="photo-1"><div class="skeleton">불러오는 중…</div><?end></li>
@@ -241,8 +240,9 @@ const photos = [
   ['동문시장', '저녁 야시장 구경', 10],
 ];
 
-const supported =
-  'htmlFor' in HTMLTemplateElement.prototype && 'streamAppendHTMLUnsafe' in Element.prototype;
+// 부제목 패치는 <template for>만 있으면 되고, 사진 스트리밍에는 streamAppendHTMLUnsafe()도 필요합니다.
+const patches = 'htmlFor' in HTMLTemplateElement.prototype;
+const streams = 'streamAppendHTMLUnsafe' in Element.prototype;
 
 // 스트리밍 전의 앨범 HTML(마커 포함)을 저장해 두고 다시 스트리밍할 때 되돌립니다.
 const initial = album.innerHTML;
@@ -301,10 +301,15 @@ replay.addEventListener('click', () => {
   stream();
 });
 
-if (supported) {
+if (patches && streams) {
   stream();
 } else {
-  document.getElementById('notice').hidden = false;
+  const missing = [!patches && '<template for> 패치', !streams && 'streamAppendHTMLUnsafe() 메서드'].filter(Boolean);
+  const notice = document.getElementById('notice');
+  notice.textContent = '이 브라우저는 ' + missing.join('와 ') + '를 지원하지 않습니다. ' + (patches
+    ? '부제목은 HTML 안의 <template for>만으로 채워졌지만, 사진은 스트리밍할 수 없어서 임시 내용만 표시됩니다.'
+    : '그래서 부제목은 비어 있고, 사진 자리에는 임시 내용만 표시됩니다.');
+  notice.hidden = false;
 }`,
     },
   },
@@ -319,7 +324,7 @@ if (supported) {
     body: [
       'HTML 문자열을 페이지에 넣는 JavaScript API로는 <code>innerHTML</code>, <code>createContextualFragment</code>, <code>insertAdjacentHTML</code> 등이 오래전부터 있었지만, 각각 동작 방식이 조금씩 다릅니다. 또한 기존 메서드들은 HTML Sanitizer API와 함께 쓸 수 없습니다. 신뢰할 수 없는 사용자 입력이 보안 문제로 이어질 수 있는 지금은 HTML을 안전하게 삽입하는 기능이 반드시 필요합니다.',
       '올해 Sanitizer API와 함께 도입된 <code>setHTML()</code>과 <code>setHTMLUnsafe()</code>가 확장되었습니다. 이제 요소의 자식으로 넣기(<code>append</code>), 첫 자식으로 넣기(<code>prepend</code>), 요소 앞이나 뒤에 넣기(<code>before</code>, <code>after</code>), 요소 전체를 교체하기(<code>replaceWith</code>)를 같은 형태의 메서드로 수행할 수 있습니다. 이름에 <code>Unsafe</code>가 없는 메서드는 항상 XSS에 위험한 요소와 속성을 제거하고, <code>Unsafe</code> 메서드는 <code>runScripts: true</code> 옵션을 주면 삽입한 <code>&lt;script&gt;</code>도 실행합니다.',
-      '스트리밍 메서드도 추가되었습니다. <code>streamHTML()</code>, <code>streamAppendHTML()</code> 같은 메서드는 <code>WritableStream</code>을 반환하므로, 처음 문서를 불러올 때처럼 이미 열린 문서에도 HTML을 흘려 넣을 수 있습니다. 문서를 불러온 뒤에 가져오는 콘텐츠도 전부 내려받을 때까지 기다리지 않고 도착하는 대로 보여 줄 수 있습니다.',
+      '스트리밍 메서드도 추가되었습니다. <code>streamHTML()</code>, <code>streamAppendHTML()</code> 같은 메서드는 <code>WritableStream</code>을 반환하므로, 처음 문서를 불러올 때처럼 이미 열린 문서에도 HTML을 스트리밍으로 삽입할 수 있습니다. 문서를 불러온 뒤에 가져오는 콘텐츠도 전부 내려받을 때까지 기다리지 않고 도착하는 대로 보여 줄 수 있습니다.',
       '변형이 모두 24개라서 복잡해 보이지만, 데모에서 보듯이 사실은 같은 API의 변형입니다. 삽입 위치, Unsafe 여부, 스트리밍 여부를 고르면 메서드 이름이 조합되고 지원 여부를 확인한 뒤 실행합니다. 기본 HTML에는 <code>onclick</code> 속성과 <code>&lt;script&gt;</code>가 들어 있으므로, 안전한 메서드와 Unsafe 메서드의 결과를 비교해 보세요.',
     ],
     syntax: [
@@ -698,12 +703,12 @@ update();`,
     cat: 'nextgen',
     name: 'HTML-in-Canvas',
     ko: 'HTML-in-Canvas',
-    tagline: '살아 있는 DOM 하위 트리를 2D, WebGL, WebGPU 캔버스 컨텍스트에 직접 그립니다.',
+    tagline: '실제로 동작하는 DOM 하위 트리를 2D, WebGL, WebGPU 캔버스 컨텍스트에 직접 그립니다.',
     chrome: 157,
     detect: () => 'content' in HTMLCanvasElement.prototype,
     body: [
       '캔버스 중심의 앱이나 창작 도구, 3D WebGL/WebGPU 장면에 풍부한 텍스트나 UI를 넣으려면 그동안 불편한 선택을 해야 했습니다. <code>fillText()</code>처럼 UI를 픽셀로 직접 그리면 접근성, 텍스트 선택, 페이지 내 찾기, 자동 완성, 다국어 텍스트 레이아웃을 잃습니다. 캔버스 위에 HTML을 겹쳐 띄우면 프레임 동기화 때문에 흔들림이 생기고, 변환 비용이 들며, 3D 장면 안에서 DOM 요소를 잘라 내거나 셰이딩할 수 없습니다.',
-      'Chrome 157에 출시된 HTML-in-Canvas API는 CSS로 스타일을 지정한 살아 있는 DOM 하위 트리를 2D, WebGL, WebGPU 캔버스 컨텍스트에 바로 그리면서도 브라우저의 기본 기능을 유지합니다. <code>&lt;canvas&gt;</code>에 <code>content="drawable"</code>을 지정하면 자손 요소가 숨겨진 대체 콘텐츠가 아니라 레이아웃에 참여하고, 따로 그리고 싶은 하위 트리마다 <code>drawable</code> 속성을 추가합니다.',
+      'Chrome 157에 출시된 HTML-in-Canvas API는 CSS로 스타일을 지정한 실제로 동작하는 DOM 하위 트리를 2D, WebGL, WebGPU 캔버스 컨텍스트에 바로 그리면서도 브라우저의 기본 기능을 유지합니다. <code>&lt;canvas&gt;</code>에 <code>content="drawable"</code>을 지정하면 자손 요소가 숨겨진 대체 콘텐츠가 아니라 레이아웃에 참여하고, 따로 그리고 싶은 하위 트리마다 <code>drawable</code> 속성을 추가합니다.',
       '캔버스의 <code>paint</code> 이벤트(<code>CanvasPaintEvent</code>)는 <code>drawable</code> 자손의 모양이 바뀔 때마다 자동으로 발생하고, 바뀐 요소는 <code>event.changedElements</code>에 담깁니다. 계속 움직이는 애니메이션에는 <code>canvas.requestPaint()</code>를 호출합니다. 2D에서는 <code>ctx.drawElementImage()</code>로 그리며, 이 메서드가 히트 테스트와 접근성 경계를 자동으로 맞춰 줍니다. WebGL에서는 <code>gl.texElementSubImage2D()</code>, WebGPU에서는 <code>queue.drawElementImageToTexture()</code>를 사용하고, 3D 컨텍스트에서는 <code>canvas.updateElementGeometry()</code>에 <code>DOMMatrix</code>를 전달해서 클릭, 텍스트 선택, 화면 낭독기, 페이지 내 찾기, DevTools가 그려진 픽셀과 일치하도록 합니다.',
       '데모의 엽서는 실제 <code>&lt;form&gt;</code>이지만 캔버스 안에 기울어진 채로 그려집니다. 그려진 입력란을 클릭해서 글자를 고치면 <code>paint</code> 이벤트가 다시 발생해 캔버스가 갱신됩니다. 기울기 슬라이더는 <code>requestPaint()</code>를 호출하고, <strong>도장 찍기</strong> 버튼은 DOM 버튼이지만 도장은 캔버스 API로 그립니다.',
     ],

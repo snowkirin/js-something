@@ -767,7 +767,7 @@ document.getElementById('clear').addEventListener('click', () => log.replaceChil
     cat: 'productivity',
     name: 'The OpaqueRange interface',
     ko: 'OpaqueRange 인터페이스',
-    tagline: '<input>과 <textarea>의 값 안에 범위를 만들어 사용자 정의 하이라이트를 입히고 위치를 계산합니다.',
+    tagline: '<code>&lt;input&gt;</code>과 <code>&lt;textarea&gt;</code>의 값 안에 범위를 만들어 사용자 정의 하이라이트를 입히고 위치를 계산합니다.',
     chrome: 152,
     detect: () => 'createValueRange' in HTMLInputElement.prototype,
     body: [

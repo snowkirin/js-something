@@ -781,6 +781,8 @@ document.addEventListener('focusin', () => {
     tagline: '현재 내비게이션을 시작한 링크나 버튼, 폼을 선택합니다.',
     chrome: 156,
     detect: () => CSS.supports('selector(:navigation-source)'),
+    simulated:
+      '원본 데모는 문서 간 내비게이션을 사용하지만, 미리보기는 iframe 하나 안에서 동작하므로 Navigation API로 가로챈 같은 문서 내 내비게이션으로 대신합니다.',
     body: [
       '문서 간 뷰 전환(cross-document View Transitions)에서는 목록 그리드에서 클릭한 항목 하나가 상세 페이지로 자연스럽게 변하는 효과를 자주 만듭니다. 지금까지는 페이지의 모든 항목에 서로 다른 <code>view-transition-name</code>을 붙이거나(항목이 많으면 관리하기 어렵습니다), 이동 직전에 클릭한 요소를 표시하는 JavaScript <code>click</code>, <code>pageswap</code> 핸들러를 작성해야 했습니다.',
       'Chrome 156부터 CSS Navigation Matching의 일부로 지원하는 <code>:navigation-source</code> 의사 클래스는 이 문제를 선언적으로 해결합니다. 이 선택자는 현재 내비게이션을 시작한 요소, 즉 클릭한 <code>&lt;a&gt;</code>, <code>&lt;area&gt;</code>, <code>&lt;button&gt;</code>이나 제출된 <code>&lt;form&gt;</code>과 일치합니다. JavaScript의 <code>NavigateEvent.sourceElement</code>에 대응하는 CSS 기능이며, 내비게이션이 진행되는 동안 계속 일치합니다. 그래서 사용자가 실제로 누른 요소에만 전환 이름을 붙이거나, 이동 중인 링크와 제출 버튼을 따로 꾸밀 수 있습니다.',
@@ -1077,7 +1079,7 @@ render(location.hash);`,
     cat: 'interaction',
     name: 'Media element state pseudo-classes',
     ko: '미디어 요소 상태 의사 클래스',
-    tagline: '<audio>와 <video> 요소를 재생, 일시정지, 음소거 같은 재생 상태에 따라 선택합니다.',
+    tagline: '<code>&lt;audio&gt;</code>와 <code>&lt;video&gt;</code> 요소를 재생, 일시정지, 음소거 같은 재생 상태에 따라 선택합니다.',
     chrome: 158,
     detect: () => CSS.supports('selector(:playing)'),
     body: [

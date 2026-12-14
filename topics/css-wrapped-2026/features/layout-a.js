@@ -548,7 +548,7 @@ h1 {
       },
     ],
     simulated:
-      '<meta name="text-scale">는 최상위 문서에서 운영체제의 글자 크기 설정을 읽습니다. 미리보기 iframe에서는 이 설정을 바꿀 수 없으므로, 데모는 슬라이더로 루트 요소의 font-size를 직접 바꾸어 브라우저가 대신 해 줄 일을 흉내 냅니다. 실제 사이트에서는 루트 font-size를 지정하지 말고 meta 태그만 넣으세요. 실제 동작을 확인하려면 meta 태그를 넣은 페이지를 Chrome에서 열고, DevTools의 Rendering 탭에 있는 Emulate OS text scale 드롭다운에서 배율을 고르세요. 선택한 배율에 맞춰 페이지의 글자 크기가 바뀝니다.',
+      '<code>&lt;meta name="text-scale"&gt;</code>는 최상위 문서에서 운영체제의 글자 크기 설정을 읽습니다. 미리보기 iframe에서는 이 설정을 바꿀 수 없으므로, 데모는 슬라이더로 루트 요소의 font-size를 직접 바꾸어 브라우저가 대신 해 줄 일을 흉내 냅니다. 실제 사이트에서는 루트 font-size를 지정하지 말고 meta 태그만 넣으세요. 실제 동작을 확인하려면 meta 태그를 넣은 페이지를 Chrome에서 열고, DevTools의 Rendering 탭에 있는 Emulate OS text scale 드롭다운에서 배율을 고르세요. 선택한 배율에 맞춰 페이지의 글자 크기가 바뀝니다.',
     fallback:
       '지원하지 않는 브라우저에서는 이 태그가 아무 효과를 내지 않으므로, 페이지가 브라우저의 기본 글자 크기(보통 16px)로 표시됩니다. 사용자는 여전히 브라우저의 페이지 확대나 손가락으로 확대하는 기능을 사용할 수 있습니다. 따라서 rem과 em으로 크기를 정해 두기만 하면 따로 대체 코드를 준비하지 않아도 됩니다.',
     links: [
@@ -763,9 +763,9 @@ apply(100);`,
     detect: () => CSS.supports('border-shape: circle()'),
     body: [
       '말풍선, 쉐브론(chevron), 물결 모양 카드, 별 모양처럼 사각형이 아닌 요소를 만들려면 지금까지는 <code>clip-path</code>나 <code>mask</code>를 사용해야 했습니다. 하지만 이 속성들은 요소를 가릴 뿐이어서, 지정해 둔 <code>border</code>와 <code>box-shadow</code>까지 함께 잘라 냅니다. <code>corner-shape</code>로 모서리 모양은 바꿀 수 있지만, 여전히 모서리가 네 개인 사각형이라는 한계가 남습니다.',
-      '<code>border-shape</code>는 요소를 가리는 대신 테두리의 실제 기하 형태를 다시 정의합니다. 테두리 경로 자체가 바뀌기 때문에 <code>border-width</code>, <code>border-color</code>, 그리고 <code>solid</code>, <code>dashed</code>, <code>dotted</code>, <code>double</code> 같은 <code>border-style</code> 값이 그대로 적용됩니다. <code>background</code>, <code>outline</code>, <code>box-shadow</code>도 새 윤곽을 따라가고, <code>overflow: hidden</code>은 안쪽 콘텐츠를 같은 모양으로 잘라 냅니다.',
+      '<code>border-shape</code>는 요소를 가리는 대신 테두리의 실제 기하 형태를 다시 정의합니다. 원문은 테두리 경로 자체가 바뀌기 때문에 <code>border-width</code>, <code>border-color</code>, 그리고 <code>solid</code>, <code>dashed</code>, <code>dotted</code>, <code>double</code> 같은 <code>border-style</code> 값이 그대로 적용된다고 설명합니다. 다만 이 데모를 확인한 Chrome 158에서는 <code>dashed</code>와 <code>dotted</code>를 지정해도 <code>border-shape</code> 테두리가 아직 실선으로 그려졌기 때문에, 데모는 실선 테두리만 사용합니다. <code>background</code>, <code>outline</code>, <code>box-shadow</code>도 새 윤곽을 따라가고, <code>overflow: hidden</code>은 안쪽 콘텐츠를 같은 모양으로 잘라 냅니다.',
       '값으로는 <code>circle()</code>, <code>ellipse()</code>, <code>inset()</code>, <code>polygon()</code>, <code>path()</code>, 그리고 특히 <code>shape()</code> 같은 <code>&lt;basic-shape&gt;</code> 함수를 사용합니다. 도형을 하나만 지정하면 브라우저가 그 경로의 중심을 따라 테두리를 그립니다. 도형을 두 개 지정하면 각각 바깥 경계와 안쪽 경계가 되고(기본값은 <code>border-box</code>와 <code>padding-box</code>), 브라우저는 두 도형 사이의 영역을 채웁니다. 그래서 두께가 변하는 테두리나 안쪽이 뚫린 모양도 만들 수 있습니다.',
-      '데모 첫 줄에서 <code>clip-path</code>로 자른 쉐브론과 <code>border-shape</code>로 그린 쉐브론을 비교해 보세요. 오른쪽 끝의 테두리와 그림자가 어떻게 다른지 보입니다. 그 아래 단계 내비게이션에서는 테두리 색상과 두께를 바꾸고 단계를 클릭할 수 있으며, 마지막 줄은 도형 두 개 사이를 채워 만든 컷아웃입니다. 이 데모를 확인한 Chrome 158에서는 <code>dashed</code>와 <code>dotted</code> 같은 스타일이 <code>border-shape</code> 테두리에 아직 그대로 그려지지 않아서, 데모는 실선 테두리만 사용합니다.',
+      '데모 첫 줄에서 <code>clip-path</code>로 자른 쉐브론과 <code>border-shape</code>로 그린 쉐브론을 비교해 보세요. 오른쪽 끝의 테두리와 그림자가 어떻게 다른지 보입니다. 그 아래 단계 내비게이션에서는 테두리 색상과 두께를 바꾸고 단계를 클릭할 수 있으며, 마지막 줄은 도형 두 개 사이를 채워 만든 컷아웃입니다.',
     ],
     syntax: [
       {
