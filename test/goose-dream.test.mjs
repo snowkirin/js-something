@@ -96,3 +96,45 @@ test('an unknown chord symbol throws', async () => {
     assert.throws(() => parseChord(symbol), /Unknown chord symbol/, JSON.stringify(symbol));
   }
 });
+
+test('the accompaniment fits the song and keeps each part in its range', async () => {
+  const {song} = await load(['chart.js'], 'GooseChart');
+  const perf = await load(['chart.js', 'harmony.js'], 'GooseHarmony.arrange(GooseChart.song)');
+  assert.equal(perf.title, '거위의 꿈');
+  assert.ok(Math.abs(perf.duration - (350 * 60) / 72) < 1e-9, `duration ${perf.duration}`);
+  assert.ok(Math.abs(perf.fadeOutFrom - (350 - 16) * (60 / 72)) < 1e-9, 'the fade starts with the last 4 measures played');
+  assert.deepEqual(new Set(perf.notes.map((n) => n.part)), new Set(['lead', 'harmony', 'bass']));
+  const range = {lead: [64, 79], harmony: [48, 72], bass: [36, 59]};
+  let prev = 0;
+  for (const n of perf.notes) {
+    assert.ok(n.t >= prev, 'sorted by t');
+    prev = n.t;
+    assert.ok(n.t >= 0 && n.d > 0 && n.t + n.d <= perf.duration + 1e-9, `note at ${n.t} for ${n.d} leaves [0, duration]`);
+    assert.ok(n.vel > 0 && n.vel <= 1, `velocity ${n.vel}`);
+    const [lo, hi] = range[n.part];
+    assert.ok(n.midi >= lo && n.midi <= hi, `${n.part} note ${n.midi} outside ${lo}..${hi}`);
+  }
+  // The lead plays a tone of the chord sounding when it starts.
+  const spb = 60 / 72;
+  for (const n of perf.notes.filter((x) => x.part === 'lead')) {
+    const span = song.spans.findLast((s) => s.beat * spb <= n.t + 1e-9);
+    assert.ok(span.chord.tones.includes(n.midi % 12), `lead ${n.midi} at ${n.t} is not in ${span.chord.symbol}`);
+  }
+});
+
+test('the chorus plays louder than the first verse', async () => {
+  const perf = await load(['chart.js', 'harmony.js'], 'GooseHarmony.arrange(GooseChart.song)');
+  const at = (label) => perf.sections.find((s) => s.label === label).t;
+  const meanVel = (from, to) => {
+    const vels = perf.notes.filter((n) => n.part === 'lead' && n.t >= from && n.t < to).map((n) => n.vel);
+    return vels.reduce((a, b) => a + b, 0) / vels.length;
+  };
+  assert.ok(meanVel(at('후렴'), at('후렴 반복')) > meanVel(0, at('2절')));
+});
+
+test('the accompaniment marks chord changes and section starts in seconds', async () => {
+  const perf = await load(['chart.js', 'harmony.js'], 'GooseHarmony.arrange(GooseChart.song)');
+  assert.deepEqual(plain(perf.chords.slice(0, 3)), [{t: 0, label: 'C'}, {t: 4 * (60 / 72), label: 'Em/B'}, {t: 8 * (60 / 72), label: 'Edim7/B♭'}]);
+  perf.chords.forEach((c, i) => i && assert.notEqual(c.label, perf.chords[i - 1].label, `repeated chord marker at ${c.t}`));
+  assert.deepEqual(plain(perf.sections.find((s) => s.label === '후렴')), {t: 80, label: '후렴'});
+});

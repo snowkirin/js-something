@@ -11,5 +11,5 @@
     "types": [],
     "skipLibCheck": true
   },
-  "include": ["types.d.ts", "chart.js"]
+  "include": ["types.d.ts", "chart.js", "harmony.js"]
 }
