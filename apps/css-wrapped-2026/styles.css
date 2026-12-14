@@ -824,9 +824,11 @@ body.desc-off .desc { display: none; }
     transform: translateX(-100%);
     visibility: hidden;
     box-shadow: 12px 0 40px rgba(0, 0, 0, 0.5);
-    transition: transform 0.2s ease, visibility 0.2s;
+    /* Closing hides the drawer only after it slides out. */
+    transition: transform 0.2s ease, visibility 0s 0.2s;
   }
-  body.nav-open .sidebar { transform: none; visibility: visible; }
+  /* Opening shows it at once: while visibility is still mid-transition, focus() on the search field fails. */
+  body.nav-open .sidebar { transform: none; visibility: visible; transition: transform 0.2s ease, visibility 0s; }
   .scrim {
     display: block;
     position: fixed;
