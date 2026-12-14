@@ -23,4 +23,4 @@ PLAYWRIGHT_CORE=/tmp/pw/node_modules/playwright-core node scripts/verify.mjs    
 PLAYWRIGHT_CORE=/tmp/pw/node_modules/playwright-core node scripts/verify.mjs --app    # 전체 앱에서 실행
 ```
 
-`CHROME_PATH`로 브라우저 경로를 바꿀 수 있고, 인자로 기능 id나 `features/<파일>.js`를 넘기면 해당 기능만 검사합니다.
+`CHROME_PATH`로 브라우저 경로를 바꿀 수 있고, 인자로 기능 id나 `features/<파일>.js`를 넘기면 해당 기능만 검사합니다. 기본 화면 배율은 2배이며 `--dpr 1`처럼 바꿀 수 있습니다. 데모 단독 모드는 게시 환경과 같은 `base-uri 'none'` CSP를 적용하고, 데모에 `#` 링크가 있으면 하나를 눌러 미리보기가 다른 문서로 이동하지 않는지도 확인합니다.
