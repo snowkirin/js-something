@@ -38,6 +38,16 @@ html, body { margin: 0; height: 100%; }
   padding: clamp(14px, 3vw, 28px);
   pointer-events: none;
   text-shadow: 0 1px 12px rgba(6, 5, 25, 0.8);
+  isolation: isolate;
+}
+
+/* Dims the stars behind the heading; at the 8-bit scale a star is a 5 px square that reads as a stray mark in the text. */
+.hud::before {
+  content: "";
+  position: absolute;
+  inset: -30% -25% -50% -25%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(6, 5, 25, 0.92) 55%, transparent);
 }
 
 .hud h1 {
