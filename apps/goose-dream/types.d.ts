@@ -96,6 +96,41 @@ interface Instrument {
   strike(ctx: BaseAudioContext, out: AudioNode, note: NoteEvent, at: number, dur: number): Voice;
 }
 
+// ---- Playback (audio.js) ----
+
+/** The Web Audio nodes every voice feeds; built on the first play, inside a user gesture. */
+interface AudioGraph {
+  ctx: AudioContext;
+  /** voices connect here; it feeds the compressor directly and through the reverb send */
+  input: GainNode;
+  /** reverb send, at the sounding instrument's level */
+  send: GainNode;
+  /** follows fadeOutFrom */
+  fade: GainNode;
+  volume: GainNode;
+}
+
+/**
+ * Transport state. Song time while playing is songAt + (ctx.currentTime - ctxAt) * rate; next is
+ * the index of the first note not yet scheduled. waiting: play was pressed while the chosen
+ * instrument loads, and playback starts from at once it is ready.
+ */
+type Transport =
+  | { kind: 'paused'; at: number }
+  | { kind: 'waiting'; at: number }
+  | { kind: 'playing'; graph: AudioGraph; ctxAt: number; songAt: number; next: number }
+  | { kind: 'ended' };
+
+type TransportKind = Transport['kind'];
+
+/**
+ * The chosen instrument. While it loads, from is what sounds, and a failed load falls back to it.
+ * progress runs 0..1.
+ */
+type Sound =
+  | { kind: 'ready'; id: InstrumentId }
+  | { kind: 'loading'; id: InstrumentId; from: InstrumentId; progress: number };
+
 /** Why a MIDI file was refused; each has a Korean message for the UI. */
 type MidiErrorReason = 'not-midi' | 'truncated' | 'smpte' | 'format' | 'empty';
 
