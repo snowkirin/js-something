@@ -1,6 +1,7 @@
 const GooseInstruments = (() => {
   const MIN_NOTE = 0.08;
   const CUT = 0.012;
+  const TIME_CONSTANTS_TO_SILENCE = Math.log(1000);
   const SAMPLE_URL = 'https://tonejs.github.io/audio/salamander/';
   /** Salamander Grand Piano is sampled every minor third, A0 (MIDI 21) to C8 (MIDI 108). */
   const SAMPLED = Array.from({ length: 30 }, (_, k) => 21 + 3 * k);
@@ -22,7 +23,7 @@ const GooseInstruments = (() => {
     param.setTargetAtTime(floor, top, decay);
     param.setValueAtTime(floor + (peak - floor) * Math.exp(-(end - top) / decay), end);
     param.setTargetAtTime(0, end, release);
-    return end + release * 7;
+    return end + release * TIME_CONSTANTS_TO_SILENCE;
   }
 
   /**
@@ -45,7 +46,7 @@ const GooseInstruments = (() => {
             return;
           }
           cut.gain.setTargetAtTime(0, t, CUT);
-          for (const s of sources) s.stop(t + CUT * 7);
+          for (const s of sources) s.stop(t + CUT * TIME_CONSTANTS_TO_SILENCE);
         },
       },
     };

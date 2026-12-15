@@ -354,9 +354,9 @@ const GooseVisual = (() => {
       const top = Math.max(100, h * 0.17);
       const bottom = pianoTop - 20;
       const px = w * PLAYHEAD;
-      const pps = clamp(w / 7, 60, 190);
+      const pxPerSecond = clamp(w / 7, 60, 190);
       /** @param {number} t */
-      const X = (t) => px + (t - pos) * pps;
+      const X = (t) => px + (t - pos) * pxPerSecond;
       /** @param {number} m */
       const Y = (m) => bottom - ((m - pitchLo) / (pitchHi - pitchLo)) * (bottom - top);
       const moonR = clamp(Math.min(w, h) * 0.055, 16, 52);
@@ -415,11 +415,11 @@ const GooseVisual = (() => {
       const notes = perf.notes;
       const row = (bottom - top) / (pitchHi - pitchLo);
       const thick = clamp(row * 0.75, 3, 12);
-      const end = pos + (w - px) / pps;
+      const end = pos + (w - px) / pxPerSecond;
       /** @type {Map<number, Part>} */
       const lit = new Map();
       if (!theme.pixel) g.globalCompositeOperation = 'lighter';
-      for (let i = firstAfter(notes, pos - px / pps - longest); i < notes.length && notes[i].t < end; i++) {
+      for (let i = firstAfter(notes, pos - px / pxPerSecond - longest); i < notes.length && notes[i].t < end; i++) {
         const n = notes[i];
         const x0 = X(n.t);
         const x1 = Math.max(X(n.t + n.d), x0 + thick);
@@ -439,7 +439,7 @@ const GooseVisual = (() => {
           g.fillRect(snap(x0), y0, Math.max(scale, snap(x1) - snap(x0)), Math.max(2 * scale, snap(y + thick / 2) - y0));
           if (flash) {
             g.fillStyle = '#fcfcfc';
-            g.fillRect(snap(x0), y0, Math.max(scale, snap(Math.min(x1 - x0, pps * 0.4))), scale);
+            g.fillRect(snap(x0), y0, Math.max(scale, snap(Math.min(x1 - x0, pxPerSecond * 0.4))), scale);
           }
           continue;
         }
@@ -454,7 +454,7 @@ const GooseVisual = (() => {
         if (flash) {
           g.fillStyle = `rgba(255, 255, 255, ${flash * 0.55})`;
           g.beginPath();
-          g.roundRect(x0, y - thick / 6, Math.min(x1 - x0, pps * 0.6), thick / 3, thick / 6);
+          g.roundRect(x0, y - thick / 6, Math.min(x1 - x0, pxPerSecond * 0.6), thick / 3, thick / 6);
           g.fill();
         }
       }
@@ -469,7 +469,7 @@ const GooseVisual = (() => {
             particles.push({
               x: px,
               y: Y(n.midi),
-              vx: Math.cos(angle) * speed - pps * 0.35,
+              vx: Math.cos(angle) * speed - pxPerSecond * 0.35,
               vy: Math.sin(angle) * speed - 12,
               life,
               max: life,

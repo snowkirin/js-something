@@ -20,6 +20,7 @@ const GooseHarmony = (() => {
   const ROLL = [0, 1, 2, 3, 2, 1];
   const START_VOICING = [52, 55, 60, 64];
   const START_LEAD = 72;
+  const FADE_MEASURES = 4;
 
   /** @param {Chord} chord */
   function voicings(chord) {
@@ -101,7 +102,7 @@ const GooseHarmony = (() => {
       notes,
       chords,
       sections: song.sections.map(({ beat, label }) => ({ t: beat * spb, label })),
-      fadeOutFrom: song.bars[song.bars.length - 4].beat * spb,
+      fadeOutFrom: song.bars[song.bars.length - FADE_MEASURES].beat * spb,
     };
   }
 

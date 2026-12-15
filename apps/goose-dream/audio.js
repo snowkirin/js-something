@@ -3,7 +3,7 @@ const GooseAudio = (() => {
   const LOOKAHEAD = 0.15;
   const HIDDEN_LOOKAHEAD = 1.5; // background tabs run timers about once a second
   const START_DELAY = 0.05;
-  const LATE = 0.05;
+  const DROP_IF_LATER = 0.05;
   const TAIL = 1;
   const MAX_VOICES = 64;
   const CHASE_MIN = 0.3;
@@ -31,7 +31,7 @@ const GooseAudio = (() => {
       let low = 0;
       for (let i = 0; i < length; i++) {
         low += 0.35 * (Math.random() * 2 - 1 - low);
-        data[i] = low * Math.exp((-6.9 * i) / length);
+        data[i] = low * Math.exp((Math.log(0.001) * i) / length);
       }
     }
     return buffer;
@@ -149,7 +149,7 @@ const GooseAudio = (() => {
         const at = s.ctxAt + (n.t - s.songAt) / rate;
         if (at > horizon) break;
         s.next++;
-        if (at >= now - LATE) strike(s.graph, n, Math.max(at, now), n.d / rate);
+        if (at >= now - DROP_IF_LATER) strike(s.graph, n, Math.max(at, now), n.d / rate);
       }
     }
 
