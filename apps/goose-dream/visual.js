@@ -1,20 +1,13 @@
-/**
- * Canvas visualizer for PerformanceData: a night sky where notes flow right to left past a playhead
- * at 30% of the width, a goose flying at the playhead on the lead line, the current chord behind
- * the scene and a piano strip that lights the sounding keys. Its look follows the instrument through
- * THEMES; the 8-bit theme draws the same scene into a small canvas and scales it up unsmoothed. It
- * reads only the performance, the instrument and the song position the page hands to draw().
- */
 const GooseVisual = (() => {
   const TAU = Math.PI * 2;
   const PLAYHEAD = 0.3;
   /**
    * @typedef {object} Theme
-   * @property {string[]} sky gradient stops top to bottom; flat bands in pixel art
-   * @property {Record<Part, string>} colors rgb triples, used inside rgba()
-   * @property {string} accent rgb triple of the playhead, the trail and the goose's glow
-   * @property {[string, string]} moon lit centre and rim
-   * @property {boolean} pixel pixel art: a low-resolution scene with hard edges and no glow
+   * @property {string[]} sky
+   * @property {Record<Part, string>} colors
+   * @property {string} accent
+   * @property {[string, string]} moon
+   * @property {boolean} pixel
    */
   /** @type {Record<InstrumentId, Theme>} */
   const THEMES = {
@@ -40,12 +33,10 @@ const GooseVisual = (() => {
       pixel: true,
     },
   };
-  /** Pixel art draws at 1/PIXEL scale, or less coarsely on narrow screens. */
   const PIXEL = 5;
-  /** When parts sound on the same key, the strip shows the first of these. */
   const KEY_PRIORITY = /** @type {Part[]} */ (['lead', 'bass', 'harmony']);
   const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
-  const ONSET_GLOW = 0.45; // seconds a note stays extra bright after it starts
+  const ONSET_GLOW = 0.45;
   const MAX_PARTICLES = 360;
   const TRAIL_SECONDS = 2.4;
   const CLIMB_SECONDS = 5;
@@ -54,7 +45,7 @@ const GooseVisual = (() => {
   /** @param {number} v @param {number} lo @param {number} hi */
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-  /** Index of the first item that starts after t. @param {{ t: number }[]} items @param {number} t */
+  /** @param {{ t: number }[]} items @param {number} t */
   function firstAfter(items, t) {
     let lo = 0;
     let hi = items.length;
@@ -66,10 +57,10 @@ const GooseVisual = (() => {
     return lo;
   }
 
-  /** The last marker at or before t. @param {Marker[]} markers @param {number} t @returns {Marker | undefined} */
+  /** @param {Marker[]} markers @param {number} t @returns {Marker | undefined} */
   const markerAt = (markers, t) => markers[firstAfter(markers, t) - 1];
 
-  /** Seeded generator, so the stars keep their places. @param {number} seed */
+  /** @param {number} seed */
   function seeded(seed) {
     return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   }
@@ -82,12 +73,10 @@ const GooseVisual = (() => {
     if (!mainContext || !lowContext) throw new Error('2D canvas is not available');
     const main = mainContext;
     const small = lowContext;
-    /** The context this frame draws into: the page's canvas, or the small one for pixel art. */
     let g = main;
     let theme = THEMES.piano;
-    /** Pixel art's scale: CSS pixels per drawn pixel; 1 otherwise. */
     let scale = 1;
-    /** Rounds a CSS coordinate to the pixel-art grid. @param {number} v */
+    /** @param {number} v */
     const snap = (v) => (scale > 1 ? Math.round(v / scale) * scale : v);
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const rand = seeded(7);
@@ -99,7 +88,6 @@ const GooseVisual = (() => {
       speed: 0.5 + rand() * 1.8,
     }));
 
-    // CSS size in w, h; the backing store follows the device pixels exactly.
     let w = 0;
     let h = 0;
     const resize = new ResizeObserver(([entry]) => {
@@ -128,7 +116,7 @@ const GooseVisual = (() => {
     const goose = { x: 0, y: 0, size: 0, tilt: 0, flap: 0, placed: false };
     /** @type {{ x: number, y: number, vx: number, vy: number, life: number, max: number, color: string }[]} */
     let particles = [];
-    /** Song time and height of the goose on recent frames. @type {{ pos: number, y: number }[]} */
+    /** @type {{ pos: number, y: number }[]} */
     let trail = [];
     let lastPos = 0;
     let lastNow = 0;
@@ -168,7 +156,7 @@ const GooseVisual = (() => {
         const x = (((s.x * w - drift * s.r) % w) + w) % w;
         const twinkle = still ? 0.75 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * s.speed + s.phase));
         if (theme.pixel) {
-          if (s.r < 1 || twinkle < 0.5) continue; // the brighter stars, on or off
+          if (s.r < 1 || twinkle < 0.5) continue;
           g.fillStyle = '#fcfcfc';
           g.fillRect(snap(x), snap(s.y * bottom), scale, scale);
           continue;
@@ -209,7 +197,7 @@ const GooseVisual = (() => {
       }
     }
 
-    /** One wing in the goose's unit space; f in -1..1 lifts it (up) or drops it (down). @param {number} f @param {boolean} far */
+    /** @param {number} f @param {boolean} far */
     function wing(f, far) {
       const y = (/** @type {number} */ k) => -0.06 - k * f;
       g.save();
@@ -243,7 +231,6 @@ const GooseVisual = (() => {
       g.restore();
     }
 
-    /** A white domestic goose facing right, body length about 1 unit. */
     function drawGoose() {
       const f = Math.sin(goose.flap) * (reducedMotion.matches ? 0.6 : 1);
       g.save();
@@ -299,7 +286,7 @@ const GooseVisual = (() => {
       g.closePath();
       g.fill();
       g.beginPath();
-      g.arc(0.9, -0.205, 0.028, 0, TAU); // the knob above a domestic goose's beak
+      g.arc(0.9, -0.205, 0.028, 0, TAU);
       g.fill();
       g.fillStyle = '#1b1838';
       g.beginPath();
@@ -338,8 +325,7 @@ const GooseVisual = (() => {
     }
 
     /**
-     * Draws one frame.
-     * @param {number} pos song seconds
+     * @param {number} pos
      * @param {TransportKind} phase
      */
     function draw(pos, phase) {
@@ -368,7 +354,7 @@ const GooseVisual = (() => {
       const top = Math.max(100, h * 0.17);
       const bottom = pianoTop - 20;
       const px = w * PLAYHEAD;
-      const pps = clamp(w / 7, 60, 190); // pixels per song second
+      const pps = clamp(w / 7, 60, 190);
       /** @param {number} t */
       const X = (t) => px + (t - pos) * pps;
       /** @param {number} m */
@@ -389,9 +375,7 @@ const GooseVisual = (() => {
         g.fillText(chord.label, w * 0.6, (top + bottom) / 2);
       }
 
-      // Goose: height follows the lead note sounding now, smoothed; at the end it climbs to the moon.
       const lead = leads[firstAfter(leads, pos) - 1] ?? leads[0];
-      // Pixel art draws the goose larger, so its neck and beak survive the coarse grid.
       const size = clamp(h * 0.1, 40, 96) * (theme.pixel ? 1.5 : 1);
       const climb = endedAt < 0 ? 0 : clamp((now - endedAt) / (still ? CLIMB_SECONDS * 1.6 : CLIMB_SECONDS), 0, 1);
       const ease = climb * climb * (3 - 2 * climb);
@@ -428,7 +412,6 @@ const GooseVisual = (() => {
         }
       }
 
-      // Notes as glowing ribbons; brighter while sounding, brightest just after their onset.
       const notes = perf.notes;
       const row = (bottom - top) / (pitchHi - pitchLo);
       const thick = clamp(row * 0.75, 3, 12);
@@ -451,7 +434,6 @@ const GooseVisual = (() => {
         const alpha = (sounding ? 0.8 + 0.2 * flash : n.t > pos ? 0.5 : 0.2) * (0.6 + 0.4 * n.vel);
         const rgb = theme.colors[n.part];
         if (theme.pixel) {
-          // Hard rectangles: full colour while sounding, dimmer before and after.
           g.fillStyle = `rgba(${rgb}, ${sounding ? 1 : n.t > pos ? 0.7 : 0.35})`;
           const y0 = snap(y - thick / 2);
           g.fillRect(snap(x0), y0, Math.max(scale, snap(x1) - snap(x0)), Math.max(2 * scale, snap(y + thick / 2) - y0));
@@ -477,7 +459,6 @@ const GooseVisual = (() => {
         }
       }
 
-      // Sparks where a note starts at the playhead.
       if (playing && !still && pos > lastPos && pos - lastPos < 0.5) {
         for (let i = firstAfter(notes, lastPos); i < notes.length && notes[i].t <= pos; i++) {
           const n = notes[i];

@@ -41,7 +41,6 @@ html, body { margin: 0; height: 100%; }
   isolation: isolate;
 }
 
-/* Dims the stars behind the heading; at the 8-bit scale a star is a 5 px square that reads as a stray mark in the text. */
 .hud::before {
   content: "";
   position: absolute;
@@ -175,7 +174,6 @@ button {
 
 .play .ic { width: 26px; height: 26px; }
 
-/* While play waits for the instrument, a ring fills with the loading progress around a percentage. */
 .app[data-transport='waiting'] .play .ic { display: none; }
 
 .app[data-transport='waiting'] .play::before {

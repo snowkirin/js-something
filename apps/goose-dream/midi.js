@@ -1,9 +1,3 @@
-/**
- * Standard MIDI File reader: format 0 or 1 with a ticks-per-quarter division, into PerformanceData.
- * The tempo map turns ticks into seconds. Drums (channel 10) are dropped. Each note's part comes
- * from its pitch: below MIDI 48 it is bass, the highest note sounding at its onset is lead, and
- * the rest is harmony. Throws MidiError, whose message is Korean UI text.
- */
 const GooseMidi = (() => {
   const MESSAGES = /** @type {Record<MidiErrorReason, string>} */ ({
     'not-midi': 'MIDI 파일(.mid)이 아닙니다.',
@@ -25,7 +19,7 @@ const GooseMidi = (() => {
     }
   }
 
-  /** Bounds-checked big-endian reads over bytes[start, end). @param {Uint8Array} bytes @param {number} start @param {number} end */
+  /** @param {Uint8Array} bytes @param {number} start @param {number} end */
   function reader(bytes, start, end) {
     let p = start;
     /** @param {number} n */
@@ -54,7 +48,6 @@ const GooseMidi = (() => {
         const i = take(4);
         return String.fromCharCode(...bytes.subarray(i, i + 4));
       },
-      /** variable-length quantity, at most 4 bytes */
       vlq: () => {
         let value = 0;
         for (let k = 0; k < 4; k++) {
@@ -74,7 +67,7 @@ const GooseMidi = (() => {
     };
   }
 
-  /** Marker text: UTF-8, else EUC-KR, which older Korean files use. @param {Uint8Array} data */
+  /** @param {Uint8Array} data */
   function text(data) {
     try {
       return new TextDecoder('utf-8', { fatal: true }).decode(data).trim();
@@ -84,18 +77,18 @@ const GooseMidi = (() => {
   }
 
   /**
-   * @typedef {{ on: number, off: number, midi: number, vel: number }} RawNote ticks and raw velocity
+   * @typedef {{ on: number, off: number, midi: number, vel: number }} RawNote
    * @typedef {{ tick: number, us: number }} TempoChange
    */
 
   /**
-   * @param {ReturnType<typeof reader>} r one MTrk chunk
+   * @param {ReturnType<typeof reader>} r
    * @param {{ notes: RawNote[], tempos: TempoChange[], markers: { tick: number, label: string }[] }} out
    */
   function readTrack(r, out) {
     let tick = 0;
     let status = 0;
-    /** Note-ons waiting for their note-off, oldest first, by channel and key. @type {Map<number, { tick: number, vel: number }[]>} */
+    /** @type {Map<number, { tick: number, vel: number }[]>} */
     const open = new Map();
     while (r.left() > 0) {
       tick += r.vlq();
@@ -144,7 +137,7 @@ const GooseMidi = (() => {
     }
   }
 
-  /** Tick to seconds through the tempo map. @param {TempoChange[]} changes @param {number} division */
+  /** @param {TempoChange[]} changes @param {number} division */
   function clock(changes, division) {
     const map = [{ tick: 0, sec: 0, us: DEFAULT_TEMPO }];
     for (const { tick, us } of [...changes].sort((a, b) => a.tick - b.tick)) {
@@ -165,7 +158,7 @@ const GooseMidi = (() => {
     };
   }
 
-  /** @param {ArrayBuffer} buffer @param {string} name the file name, which becomes the title @returns {PerformanceData} */
+  /** @param {ArrayBuffer} buffer @param {string} name @returns {PerformanceData} */
   function parse(buffer, name) {
     const bytes = new Uint8Array(buffer);
     const file = reader(bytes, 0, bytes.length);
@@ -173,7 +166,7 @@ const GooseMidi = (() => {
     const headerLength = file.u32();
     if (headerLength < 6) throw new MidiError('not-midi');
     const format = file.u16();
-    file.skip(2); // track count: chunks are read until the file ends instead
+    file.skip(2);
     const division = file.u16();
     file.skip(headerLength - 6);
     if (division & 0x8000) throw new MidiError('smpte');

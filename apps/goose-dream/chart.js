@@ -9,10 +9,8 @@
 const GooseChart = (() => {
   const BPM = 72;
   const BEATS_PER_MEASURE = 4;
-  /** Measures that are not 4/4, by number. */
   const SHORT_MEASURES = new Map([[48, 2]]);
 
-  // `measure symbol[@beat], ...` with cells split by | or line breaks; beats count from 0.
   const CHART = `
     1 C | 2 Em/B | 3 Edim7/B♭, A@2 | 4 Dm, Dm(maj7)@2, Dm7@3 | 5 Bm7(♭5), E@2 | 6 Am, Am(maj7)@2 | 7 C/D, D@2 | 8 Gsus4
     9 C | 10 Em/B | 11 Edim7/B♭, A@2 | 12 Dm, Dm(maj7)@2, Dm7@3 | 13 Bm7(♭5), E@2 | 14 Am, Am(maj7)@2 | 15 C/D, D@2 | 16 Gsus4, G@2
@@ -24,7 +22,6 @@ const GooseChart = (() => {
     55 D | 56 G | 57 C | 58 Em/B | 59 Edim/B♭, A@2 | 60 D
   `;
 
-  /** Chord quality as written after the root, to semitones above the root. */
   const QUALITIES = /** @type {Record<string, number[]>} */ ({
     '': [0, 4, 7],
     m: [0, 3, 7],
@@ -62,7 +59,7 @@ const GooseChart = (() => {
   /** @param {number} n */
   const pc = (n) => ((n % 12) + 12) % 12;
 
-  /** @param {string} name a note name such as B♭; null when it is not one */
+  /** @param {string} name */
   function noteName(name) {
     const letter = LETTERS[name[0]];
     const acc = name.length === 1 ? 0 : name.length === 2 ? ACCIDENTALS[name[1]] : undefined;
@@ -75,8 +72,6 @@ const GooseChart = (() => {
     const [head, bassName, ...extra] = symbol.split('/');
     const letter = LETTERS[head[0]];
     if (letter === undefined || extra.length) throw unknown();
-    // A quality may start with ♯ itself (D♯4 is D with a raised fourth), so the root takes the
-    // accidental only when what follows it is a known quality.
     const acc = ACCIDENTALS[head[1]];
     /** @type {[number, string][]} */
     const readings = acc === undefined ? [] : [[letter + acc, head.slice(2)]];
@@ -109,7 +104,7 @@ const GooseChart = (() => {
     return measures;
   }
 
-  /** Lays the chart out along the form. @param {Map<number, ChartMeasure>} measures @returns {Song} */
+  /** @param {Map<number, ChartMeasure>} measures @returns {Song} */
   function layout(measures) {
     /** @type {Song} */
     const song = { bpm: BPM, beats: 0, bars: [], spans: [], sections: [] };

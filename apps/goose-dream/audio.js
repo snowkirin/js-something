@@ -1,24 +1,16 @@
-/**
- * Web Audio player for PerformanceData through one of GooseInstruments: a generated reverb with a
- * send level per instrument, a compressor, master volume and the fade-out. A lookahead scheduler
- * strikes notes a little ahead of the audio clock, and position() reports song time for the visual.
- * Pause, seek and a change of instrument release the sounding voices and start again from the
- * song position, so they all take the same path.
- */
 const GooseAudio = (() => {
   const TICK_MS = 25;
-  const LOOKAHEAD = 0.15; // seconds of notes scheduled ahead of the audio clock
+  const LOOKAHEAD = 0.15;
   const HIDDEN_LOOKAHEAD = 1.5; // background tabs run timers about once a second
-  const START_DELAY = 0.05; // play and seek start the song clock this far ahead, so no note starts late
-  const LATE = 0.05; // a note later than this (the timer stalled) is dropped, not played off the beat
-  const TAIL = 1; // seconds a voice may still sound after its note ends; covers every release
+  const START_DELAY = 0.05;
+  const LATE = 0.05;
+  const TAIL = 1;
   const MAX_VOICES = 64;
-  const CHASE_MIN = 0.3; // after a seek, notes that still sound at least this long are struck again
+  const CHASE_MIN = 0.3;
   const CHASE_GAIN = 0.6;
-  /** Instruments load their files here, so loading needs no user gesture. */
   const DECODE_RATE = 44100;
 
-  /** Index of the first note that starts after t. @param {NoteEvent[]} notes @param {number} t */
+  /** @param {NoteEvent[]} notes @param {number} t */
   function firstAfter(notes, t) {
     let lo = 0;
     let hi = notes.length;
@@ -30,7 +22,7 @@ const GooseAudio = (() => {
     return lo;
   }
 
-  /** Stereo noise with an exponential decay, darkened by a one-pole low-pass. @param {AudioContext} ctx */
+  /** @param {AudioContext} ctx */
   function impulse(ctx, seconds = 2.6) {
     const length = Math.round(ctx.sampleRate * seconds);
     const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
@@ -39,13 +31,13 @@ const GooseAudio = (() => {
       let low = 0;
       for (let i = 0; i < length; i++) {
         low += 0.35 * (Math.random() * 2 - 1 - low);
-        data[i] = low * Math.exp((-6.9 * i) / length); // -60 dB at the end
+        data[i] = low * Math.exp((-6.9 * i) / length);
       }
     }
     return buffer;
   }
 
-  /** @param {number} level master volume 0..1 @returns {AudioGraph} */
+  /** @param {number} level @returns {AudioGraph} */
   function build(level) {
     const ctx = new AudioContext({ latencyHint: 'interactive' });
     const input = new GainNode(ctx, { gain: 0.6 });
@@ -62,7 +54,7 @@ const GooseAudio = (() => {
 
   /**
    * @param {PerformanceData} first
-   * @param {() => void} onChange called after every change of transport or sound
+   * @param {() => void} onChange
    */
   function create(first, onChange) {
     let perf = first;
@@ -77,7 +69,7 @@ const GooseAudio = (() => {
     let decoder = null;
     let rate = 1;
     let volume = 0.8;
-    /** Voices struck and maybe still sounding, oldest first. @type {{ voice: Voice, at: number, end: number }[]} */
+    /** @type {{ voice: Voice, at: number, end: number }[]} */
     let voices = [];
     let timer = 0;
 
@@ -94,7 +86,6 @@ const GooseAudio = (() => {
       onChange();
     }
 
-    /** The instrument heard now: the chosen one, or while it loads the one before it. */
     const sounding = () => GooseInstruments.byId[sound.kind === 'ready' ? sound.id : sound.from];
 
     /** @param {Extract<Transport, { kind: 'playing' }>} s @param {number} now */
@@ -118,13 +109,13 @@ const GooseAudio = (() => {
       voices = [];
     }
 
-    /** @param {AudioGraph} g @param {NoteEvent} n @param {number} at audio-clock start @param {number} dur seconds of audio time */
+    /** @param {AudioGraph} g @param {NoteEvent} n @param {number} at @param {number} dur */
     function strike(g, n, at, dur) {
       if (voices.length >= MAX_VOICES) voices.shift()?.voice.release(g.ctx.currentTime);
       voices.push({ voice: sounding().strike(g.ctx, g.input, n, at, dur), at, end: at + dur + TAIL });
     }
 
-    /** Fade gain for the song position, then its ramp to 0 at the end. @param {Extract<Transport, { kind: 'playing' }>} s */
+    /** @param {Extract<Transport, { kind: 'playing' }>} s */
     function scheduleFade(s) {
       const param = s.graph.fade.gain;
       const now = s.graph.ctx.currentTime;
@@ -167,14 +158,13 @@ const GooseAudio = (() => {
       timer = 0;
     }
 
-    /** Starts the song clock at song time from, with the sounding instrument. @param {AudioGraph} g @param {number} from */
+    /** @param {AudioGraph} g @param {number} from */
     function begin(g, from) {
       releaseAll(g);
       const now = g.ctx.currentTime;
       g.send.gain.setTargetAtTime(sounding().reverb, now, 0.05);
       /** @type {Extract<Transport, { kind: 'playing' }>} */
       const s = { kind: 'playing', graph: g, ctxAt: now + START_DELAY, songAt: from, next: firstAfter(perf.notes, from - 1e-6) };
-      // Strike again the notes that started before from and still sound, so a seek lands mid-chord.
       const { notes } = perf;
       for (let i = s.next - 1; i >= 0 && notes[i].t > from - longest; i--) {
         const left = notes[i].t + notes[i].d - from;
@@ -187,7 +177,7 @@ const GooseAudio = (() => {
       tick();
     }
 
-    /** Starts from at now, or once the chosen instrument is ready. Needs graph. @param {number} at */
+    /** @param {number} at */
     function start(at) {
       if (!graph) throw new Error('start() before the audio graph exists');
       if (sound.kind === 'loading') setState({ kind: 'waiting', at });
@@ -209,14 +199,14 @@ const GooseAudio = (() => {
       }
     }
 
-    /** @param {number} t song seconds */
+    /** @param {number} t */
     function seek(t) {
       const to = Math.min(Math.max(t, 0), perf.duration);
       if (state.kind === 'playing') begin(state.graph, to);
       else setState({ kind: state.kind === 'waiting' ? 'waiting' : 'paused', at: to });
     }
 
-    /** Sounding notes keep ringing; notes scheduled ahead are dropped and rescheduled. @param {number} r */
+    /** @param {number} r */
     function setRate(r) {
       if (state.kind !== 'playing') {
         rate = r;
@@ -228,7 +218,6 @@ const GooseAudio = (() => {
       for (const v of voices) if (v.at > now) v.voice.release(now);
       voices = voices.filter((v) => v.at <= now);
       rate = r;
-      // Before the clock starts (just after play or seek), the note at pos is still ahead of it.
       const waiting = s.ctxAt > now;
       s.ctxAt = Math.max(now, s.ctxAt);
       s.songAt = pos;
@@ -236,13 +225,13 @@ const GooseAudio = (() => {
       scheduleFade(s);
     }
 
-    /** @param {number} v 0..1, heard on a square curve */
+    /** @param {number} v */
     function setVolume(v) {
       volume = v;
       if (graph) graph.volume.gain.setTargetAtTime(v * v, graph.ctx.currentTime, 0.03);
     }
 
-    /** Puts p in the player from its start, playing on if the player was playing. @param {PerformanceData} p */
+    /** @param {PerformanceData} p */
     function load(p) {
       const running = state.kind === 'playing' || state.kind === 'waiting';
       if (state.kind === 'playing') releaseAll(state.graph);
@@ -252,7 +241,7 @@ const GooseAudio = (() => {
       else setState({ kind: 'paused', at: 0 });
     }
 
-    /** @param {InstrumentId} id now ready to sound */
+    /** @param {InstrumentId} id */
     function ready(id) {
       const before = sounding();
       sound = { kind: 'ready', id };
@@ -261,13 +250,7 @@ const GooseAudio = (() => {
       else onChange();
     }
 
-    /**
-     * Chooses the instrument. A loading one sounds once its files arrive; until then the previous
-     * one plays on, or play waits for it. Rejects when the files cannot be fetched, after falling
-     * back to the previous instrument; choosing it again retries. A choice that another choice
-     * replaced before it was ready resolves without effect.
-     * @param {InstrumentId} id
-     */
+    /** @param {InstrumentId} id */
     async function select(id) {
       if (sound.id === id) return;
       sound = { kind: 'loading', id, from: sounding().id, progress: 0 };

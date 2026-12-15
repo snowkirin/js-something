@@ -1,6 +1,4 @@
 {
-  // Type-checks the page's classic scripts against types.d.ts and their JSDoc. Nothing is emitted:
-  // the page runs the source files directly.
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,

@@ -5,7 +5,6 @@ import vm from 'node:vm';
 
 const appRoot = new URL('../apps/goose-dream/', import.meta.url);
 
-/** Runs files as classic scripts in one context, the way index.html does, and returns a global. */
 async function load(files, name) {
   const ctx = vm.createContext({TextDecoder});
   for (const file of files) vm.runInContext(await readFile(new URL(file, appRoot), 'utf8'), ctx, {filename: file});
@@ -20,7 +19,6 @@ test('index.html loads every script of the page, each after the scripts it uses'
   const loaded = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   const scripts = (await readdir(appRoot)).filter((f) => f.endsWith('.js'));
   assert.deepEqual([...loaded].sort(), scripts.sort(), 'index.html loads exactly the scripts in the app folder');
-  // Each script reads the globals of these at run time or when the page starts.
   const uses = {'harmony.js': ['chart.js'], 'audio.js': ['instruments.js'], 'app.js': ['chart.js', 'harmony.js', 'midi.js', 'instruments.js', 'audio.js', 'visual.js']};
   for (const [file, deps] of Object.entries(uses)) {
     for (const dep of deps) assert.ok(loaded.indexOf(dep) < loaded.indexOf(file), `${dep} loads before ${file}`);
@@ -28,7 +26,6 @@ test('index.html loads every script of the page, each after the scripts it uses'
 });
 
 const PC = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
-/** 'B♭' → 10, from the note name alone. */
 const pc = (name) => (PC[name[0]] + ({'♯': 1, '♭': -1}[name[1]] ?? 0) + 12) % 12;
 const pcs = (names) => names.split(' ').map(pc);
 
@@ -59,7 +56,6 @@ test('chord spans tile the song with no gap or overlap', async () => {
 
 test('every chart symbol parses to its pitch classes and bass', async () => {
   const {measures, parseChord} = await load(['chart.js'], 'GooseChart');
-  // [chord tones root first, bass] spelled from the symbol by hand
   const expected = {
     C: ['C E G', 'C'],
     'Em/B': ['E G B', 'B'],
@@ -126,7 +122,6 @@ test('the accompaniment fits the song and keeps each part in its range', async (
     const [lo, hi] = range[n.part];
     assert.ok(n.midi >= lo && n.midi <= hi, `${n.part} note ${n.midi} outside ${lo}..${hi}`);
   }
-  // The lead plays a tone of the chord sounding when it starts.
   const spb = 60 / 72;
   for (const n of perf.notes.filter((x) => x.part === 'lead')) {
     const span = song.spans.findLast((s) => s.beat * spb <= n.t + 1e-9);
@@ -159,11 +154,9 @@ const vlq = (n) => {
 const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const ascii = (s) => [...Buffer.from(s, 'utf8')];
 const chunk = (tag, data) => [...ascii(tag), ...u32(data.length), ...data];
-/** A Standard MIDI File from a header (format, division) and raw track bytes. */
 const smf = (format, division, tracks) =>
   new Uint8Array([...chunk('MThd', [0, format, 0, tracks.length, division >> 8, division & 255]), ...tracks.flatMap((t) => chunk('MTrk', t))]).buffer;
 
-// PPQ 480. Conductor: 120 BPM, then 60 BPM from tick 960 (1 s), with a marker there.
 const conductor = [
   0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20, // tempo 500000 µs per quarter
   0x00, 0xff, 0x03, 0x04, ...ascii('Test'), // track name, ignored
@@ -229,7 +222,6 @@ test('the player offers three instruments, in the order keys 1, 2 and 3 choose t
 
 test('every piano key from A0 to C8 plays the nearest Salamander sample, tuned to its pitch', async () => {
   const {sampleFor} = await load(['instruments.js'], 'GooseInstruments');
-  // Sampled every minor third from A0 to C8, spelled the way the files are named.
   const names = ['A0', ...[1, 2, 3, 4, 5, 6, 7].flatMap((o) => [`C${o}`, `Ds${o}`, `Fs${o}`, `A${o}`]), 'C8'];
   const step = {C: 0, Ds: 3, Fs: 6, A: 9};
   const midiOf = (name) => step[name.slice(0, -1)] + 12 * (Number(name.at(-1)) + 1);
@@ -250,7 +242,6 @@ test('the 8-bit lead and harmony channels are 25% and 12.5% pulse waves', async 
   const {pulse} = await load(['instruments.js'], 'GooseInstruments');
   for (const duty of [0.25, 0.125]) {
     const {real, imag} = pulse(duty, 64);
-    // One period summed from the series: the share of it above zero is the duty cycle.
     const steps = 4096;
     let high = 0;
     for (let i = 0; i < steps; i++) {

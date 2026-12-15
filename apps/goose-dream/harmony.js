@@ -4,7 +4,6 @@
  * comes from the sheet's melody or left-hand part. Pure: song in, PerformanceData out.
  */
 const GooseHarmony = (() => {
-  /** Velocity scale per section. */
   const ENERGY = /** @type {Record<SectionLabel, number>} */ ({
     '1절': 0.5,
     '2절': 0.6,
@@ -14,21 +13,15 @@ const GooseHarmony = (() => {
     간주: 0.7,
     코다: 0.9,
   });
-  /** Sections at or above this energy add a soft sustained pad under the broken chord. */
   const PAD_ENERGY = 0.85;
-  const BASS_LOW = 36; // C2; the bass note sits in 36..47
-  const VOICING_LOW = 48; // C3; voicings start in 48..59 and stay under 72
+  const BASS_LOW = 36;
+  const VOICING_LOW = 48;
   const LEAD_RANGE = [64, 79];
-  /** Which of the four voicing notes each eighth plays: up, then back down. */
   const ROLL = [0, 1, 2, 3, 2, 1];
-  /** A voicing to lead into the first chord from. */
   const START_VOICING = [52, 55, 60, 64];
   const START_LEAD = 72;
 
-  /**
-   * Four notes in close position for each inversion: a triad doubles its lowest note an octave up.
-   * @param {Chord} chord
-   */
+  /** @param {Chord} chord */
   function voicings(chord) {
     return chord.tones.map((_, k) => {
       const order = [...chord.tones.slice(k), ...chord.tones.slice(0, k)];
@@ -44,13 +37,13 @@ const GooseHarmony = (() => {
     });
   }
 
-  /** The inversion that moves least from the previous voicing. @param {Chord} chord @param {number[]} prev */
+  /** @param {Chord} chord @param {number[]} prev */
   function voiceLead(chord, prev) {
     const cost = (/** @type {number[]} */ v) => v.reduce((sum, m, i) => sum + Math.abs(m - prev[i]), 0);
     return voicings(chord).reduce((best, v) => (cost(v) < cost(best) ? v : best));
   }
 
-  /** The chord tone in the lead range nearest to prev; a tie goes up. @param {Chord} chord @param {number} prev */
+  /** @param {Chord} chord @param {number} prev */
   function leadNote(chord, prev) {
     let best = -1;
     for (let m = LEAD_RANGE[0]; m <= LEAD_RANGE[1]; m++) {
@@ -108,7 +101,6 @@ const GooseHarmony = (() => {
       notes,
       chords,
       sections: song.sections.map(({ beat, label }) => ({ t: beat * spb, label })),
-      // The sheet ends F.O.: fade over the last four measures played.
       fadeOutFrom: song.bars[song.bars.length - 4].beat * spb,
     };
   }

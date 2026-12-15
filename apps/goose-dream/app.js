@@ -1,9 +1,3 @@
-/**
- * Entry point. Runs last, after the other scripts, and wires them to the page: the transport
- * buttons and keys, the seek bar, tempo and volume, the instrument picker, MIDI loading by file
- * button or drop, and the frame loop that draws the sky. Every control shows the player's state;
- * render() writes it after each change, and the frame loop writes the song position.
- */
 (() => {
   'use strict';
 
@@ -39,7 +33,7 @@
   /** @param {number} s */
   const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-  /** What the page last wrote, so a frame touches the DOM only when the text changes. @type {{ second: number, section: string | null }} */
+  /** @type {{ second: number, section: string | null }} */
   let shown = { second: -1, section: null };
 
   const builtin = GooseHarmony.arrange(GooseChart.song);
@@ -47,7 +41,6 @@
   const player = GooseAudio.create(builtin, render);
   const visual = GooseVisual.create(el.canvas);
 
-  /** One radio per instrument, in registry order; key n chooses the nth. */
   const choices = GooseInstruments.list.map((instrument, i) => {
     const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'sound', value: instrument.id });
     input.setAttribute('aria-keyshortcuts', String(i + 1));
@@ -61,7 +54,6 @@
     return { instrument, input, progress };
   });
 
-  /** Writes the transport and the chosen instrument into the page. */
   function render() {
     const transport = player.transport();
     const sound = player.sound();
@@ -96,7 +88,7 @@
     range.style.setProperty('--p', `${p}%`);
   }
 
-  /** Puts a performance on the page and in the player, playing on if it was playing. @param {PerformanceData} p */
+  /** @param {PerformanceData} p */
   function show(p) {
     perf = p;
     player.load(p);
@@ -151,7 +143,7 @@
     else player.play();
   }
 
-  /** @param {number} delta seconds */
+  /** @param {number} delta */
   const nudge = (delta) => player.seek(player.position() + delta);
 
   el.play.addEventListener('click', toggle);
@@ -160,7 +152,6 @@
     player.play();
   });
 
-  // Dragging pauses and resumes on release, so scrubbing does not restrike notes at every step.
   let resumeAfterScrub = false;
   el.seek.addEventListener('pointerdown', () => {
     if (player.transport() !== 'playing') return;
@@ -220,7 +211,6 @@
     }
   });
 
-  // Drop a MIDI file anywhere on the page.
   let dragDepth = 0;
   /** @param {DragEvent} e */
   const carriesFiles = (e) => !!e.dataTransfer?.types.includes('Files');
@@ -268,7 +258,6 @@
   fill(el.tempo);
   fill(el.volume);
   render();
-  // The piano is the default; its samples start loading now, before the first play.
   choose('piano');
   requestAnimationFrame(frame);
 })();

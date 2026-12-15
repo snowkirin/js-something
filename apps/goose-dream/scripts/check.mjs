@@ -1,16 +1,10 @@
 #!/usr/bin/env node
-// Opens index.html from file:// in a real Chrome at device pixel ratio 2 and drives the player:
-// play (which waits for the piano samples), seek into the chorus, tempo, keys, a switch to each of
-// the three instruments during playback with a C major chord rendered through each into an
-// OfflineAudioContext, the ending, loading a generated MIDI file, refusing a broken one, and going
-// back to the built-in accompaniment. Fails on any console error, and saves screenshots at
-// 1440x900 (one per instrument) and 375x812. The piano samples come from tonejs.github.io, so the
-// check needs the network.
+// The piano samples come from tonejs.github.io, so the check needs the network.
 //
 //   pnpm check [--out dir]
 //
-// Like css-wrapped-2026's verify.mjs it runs the installed Google Chrome (Playwright's "chrome"
-// channel); CHROME_PATH overrides it, and PLAYWRIGHT_CORE points at a playwright-core elsewhere.
+// CHROME_PATH overrides the installed Google Chrome, and PLAYWRIGHT_CORE points at a
+// playwright-core elsewhere.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -36,7 +30,6 @@ try {
 }
 const chrome = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' };
 
-/** A short original MIDI file: 100 BPM, two markers, eight 4/4 measures of broken chords over a held bass. */
 function midiFile() {
   const vlq = (n) => {
     const bytes = [n & 0x7f];
@@ -45,7 +38,7 @@ function midiFile() {
   };
   const text = (s) => [...Buffer.from(s, 'utf8')];
   const chunk = (tag, data) => [...text(tag), (data.length >>> 24) & 255, (data.length >>> 16) & 255, (data.length >>> 8) & 255, data.length & 255, ...data];
-  /** Events at absolute ticks, encoded with delta times. @param {[number, number[]][]} events */
+  /** @param {[number, number[]][]} events */
   const track = (events) => {
     let last = 0;
     const bytes = events.sort((a, b) => a[0] - b[0] || a[1][0] - b[1][0]).flatMap(([tick, data]) => {
@@ -77,7 +70,7 @@ function midiFile() {
 const results = [];
 let failed = false;
 
-/** @param {{ slowSamples?: boolean }} [options] slowSamples delays each piano sample by 1.5 s */
+/** @param {{ slowSamples?: boolean }} [options] */
 async function session(width, height, name, fn, { slowSamples = false } = {}) {
   const browser = await pw.chromium.launch({
     ...chrome,
@@ -122,14 +115,11 @@ async function session(width, height, name, fn, { slowSamples = false } = {}) {
 const position = (page) => page.$eval('#seek', (e) => Number(e.value));
 const text = (page, id) => page.$eval(`#${id}`, (e) => e.textContent);
 const label = (page) => page.getAttribute('#play', 'aria-label');
-/** What the page reports of the player: transport, sound (ready or loading) and instrument. */
 const state = (page) => page.$eval('#app', (e) => ({ ...(/** @type {HTMLElement} */ (e).dataset) }));
 const waitFor = (page, key, value, timeout = 30000) =>
   page.waitForFunction(([k, v]) => document.getElementById('app')?.dataset[k] === v, [key, value], { timeout });
-/** Waits until the song clock has moved past from: the audio clock runs and notes are scheduled. */
 const waitForClock = (page, from = 0) =>
   page.waitForFunction((p) => Number(/** @type {HTMLInputElement} */ (document.getElementById('seek')).value) > p + 0.2, from, { timeout: 10000 });
-/** Root mean square, peak and finiteness of a C major chord struck through instrument id into an OfflineAudioContext. */
 const renderChord = (page, id) =>
   page.evaluate(async (which) => {
     const ctx = new OfflineAudioContext(2, 44100 * 2, 44100);
@@ -151,9 +141,7 @@ const renderChord = (page, id) =>
     }
     return { rms: Math.sqrt(sum / (buffer.length * buffer.numberOfChannels)), peak, finite };
   }, id);
-/** Below this a render counts as silence: about -46 dBFS. */
 const SILENCE = 0.005;
-/** Song seconds per wall-clock second, measured in the page. */
 const speed = (page, ms) =>
   page.evaluate(async (wait) => {
     const seek = /** @type {HTMLInputElement} */ (document.getElementById('seek'));
@@ -161,7 +149,7 @@ const speed = (page, ms) =>
     await new Promise((r) => setTimeout(r, wait));
     return (Number(seek.value) - p0) / ((performance.now() - t0) / 1000);
   }, ms);
-/** Clicks the seek bar where song time t sits; the thumb's centre runs half a thumb in from each end. */
+/** A range thumb's centre runs half a thumb in from each end. */
 async function clickSeek(page, t) {
   const box = await page.locator('#seek').boundingBox();
   const duration = Number(await page.getAttribute('#seek', 'max'));
@@ -226,11 +214,11 @@ await session(1440, 900, 'desktop', async (page, check) => {
     });
     await page.keyboard.press('Space');
     assert.equal(await label(page), '재생');
-    await page.waitForTimeout(100); // the seek bar shows the position on the next frame
+    await page.waitForTimeout(100);
     const paused = await position(page);
     await page.waitForTimeout(500);
     assert.equal(await position(page), paused);
-    await page.locator('#sky').click(); // move focus off the tempo slider, whose arrows are its own
+    await page.locator('#sky').click();
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(100);
     assert.ok(Math.abs((await position(page)) - (paused + 5)) < 0.01);
