@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile, readdir} from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
@@ -14,6 +14,18 @@ async function load(files, name) {
 
 /** Copies a value out of the vm realm, so deepEqual compares content and not prototypes. */
 const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test('index.html loads every script of the page, each after the scripts it uses', async () => {
+  const html = await readFile(new URL('index.html', appRoot), 'utf8');
+  const loaded = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+  const scripts = (await readdir(appRoot)).filter((f) => f.endsWith('.js'));
+  assert.deepEqual([...loaded].sort(), scripts.sort(), 'index.html loads exactly the scripts in the app folder');
+  // Each script reads the globals of these at run time or when the page starts.
+  const uses = {'harmony.js': ['chart.js'], 'audio.js': ['instruments.js'], 'app.js': ['chart.js', 'harmony.js', 'midi.js', 'instruments.js', 'audio.js', 'visual.js']};
+  for (const [file, deps] of Object.entries(uses)) {
+    for (const dep of deps) assert.ok(loaded.indexOf(dep) < loaded.indexOf(file), `${dep} loads before ${file}`);
+  }
+});
 
 const PC = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
 /** 'B♭' → 10, from the note name alone. */
