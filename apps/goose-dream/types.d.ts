@@ -1,5 +1,5 @@
 // Data contracts shared by the page's classic scripts. The browser never loads this file:
-// `pnpm typecheck` checks chart.js, harmony.js, midi.js, audio.js, visual.js and app.js against it.
+// `pnpm typecheck` checks every script of the page against it.
 
 // ---- Chord chart (chart.js) ----
 
@@ -66,6 +66,34 @@ interface NoteEvent {
 interface Marker {
   t: number;
   label: string;
+}
+
+// ---- Instruments (instruments.js) ----
+
+type InstrumentId = 'synth' | 'chip' | 'piano';
+
+/** One struck note. */
+interface Voice {
+  /**
+   * Fades the note out within a few tens of milliseconds, without a click, for pause, seek and a
+   * change of instrument. at is audio-clock seconds; a voice released before it starts never sounds.
+   */
+  release(at: number): void;
+}
+
+interface Instrument {
+  id: InstrumentId;
+  /** Korean name shown in the instrument picker */
+  label: string;
+  /** reverb send level, 0..1 */
+  reverb: number;
+  /**
+   * Fetches and decodes what the instrument needs; resolves at once when it needs nothing. Rejects
+   * when its files cannot be fetched, and calling it again then retries.
+   */
+  load(ctx: BaseAudioContext, onProgress?: (done: number, total: number) => void): Promise<void>;
+  /** Plays note into out from at for dur, both audio-clock seconds; the note's release follows dur. */
+  strike(ctx: BaseAudioContext, out: AudioNode, note: NoteEvent, at: number, dur: number): Voice;
 }
 
 /** Why a MIDI file was refused; each has a Korean message for the UI. */
