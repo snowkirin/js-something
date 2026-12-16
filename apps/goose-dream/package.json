@@ -1,0 +1,14 @@
+{
+  "name": "@js-something/goose-dream",
+  "version": "0.0.0",
+  "private": true,
+  "description": "거위의 꿈 piano player and night-sky visualizer; a static page with no build step",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0",
+    "typescript": "7.0.2"
+  }
+}
