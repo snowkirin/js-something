@@ -1,0 +1,16 @@
+{
+  "name": "@js-something/my-way",
+  "version": "0.0.0",
+  "private": true,
+  "description": "My Way player with a stage visualizer; reads MusicXML scores; a static page with no build step",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "0.9.12",
+    "playwright-core": "1.66.0",
+    "typescript": "7.0.2"
+  }
+}
