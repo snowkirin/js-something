@@ -37,3 +37,4 @@ pnpm clean
 
 - [`css-wrapped-2026`](apps/css-wrapped-2026): Chrome CSS Wrapped 2026의 33개 웹 UI 기능을 한국어 설명과 편집 가능한 데모로 살펴보는 CodePen 스타일 정적 플레이그라운드입니다. 빌드 과정 없이 `apps/css-wrapped-2026/index.html`을 Chrome에서 열면 됩니다. 검증 방법은 해당 앱의 [README](apps/css-wrapped-2026/README.md)를 참고합니다.
 - [`goose-dream`](apps/goose-dream): 카니발의 「거위의 꿈」을 악보의 코드 진행으로 만든 반주나 직접 불러온 MIDI 파일로 들으며, 밤하늘을 나는 거위와 흐르는 음표를 보는 정적 페이지입니다. 소리는 MIDI 신스, 8비트, 실제 피아노 중에서 고를 수 있으며, 멜로디와 가사는 들어 있지 않습니다. 빌드 과정 없이 `apps/goose-dream/index.html`을 Chrome에서 열면 됩니다. 자세한 내용은 해당 앱의 [README](apps/goose-dream/README.md)를 참고합니다.
+- [`my-way`](apps/my-way): 프랭크 시나트라의 「My Way」를 악보의 코드 진행으로 만든 반주나 직접 불러온 MusicXML 악보(.mxl, .musicxml)로 들으며, 막이 내리는 무대 위로 흐르는 음표를 보는 정적 페이지입니다. 소리는 MIDI 신스, 8비트, 실제 피아노 중에서 고를 수 있으며, 멜로디와 가사는 들어 있지 않습니다. 빌드 과정 없이 `apps/my-way/index.html`을 Chrome에서 열면 됩니다. 자세한 내용은 해당 앱의 [README](apps/my-way/README.md)를 참고합니다.
