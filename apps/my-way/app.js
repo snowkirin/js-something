@@ -23,9 +23,9 @@
     tempo: /** @type {HTMLInputElement} */ ($('tempo')),
     tempoOut: $('tempoOut'),
     volume: /** @type {HTMLInputElement} */ ($('volume')),
-    openScore: /** @type {HTMLButtonElement} */ ($('openMidi')),
+    openScore: /** @type {HTMLButtonElement} */ ($('openScore')),
     builtin: /** @type {HTMLButtonElement} */ ($('builtin')),
-    scoreFile: /** @type {HTMLInputElement} */ ($('midiFile')),
+    scoreFile: /** @type {HTMLInputElement} */ ($('scoreFile')),
     status: $('status'),
     drop: $('drop'),
   };

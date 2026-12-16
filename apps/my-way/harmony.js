@@ -18,7 +18,7 @@ const WayHarmony = (() => {
   const EPS = 1e-9;
 
   /** @param {TempoMark[]} tempo @returns {(beat: number) => number} */
-  function clock(tempo) {
+  function beatClock(tempo) {
     let sec = 0;
     const marks = tempo.map((m, i) => {
       if (i) sec += ((m.beat - tempo[i - 1].beat) * 60) / tempo[i - 1].bpm;
@@ -80,7 +80,7 @@ const WayHarmony = (() => {
 
   /** @param {Score} score @returns {PerformanceData} */
   function perform(score) {
-    const sec = clock(score.tempo);
+    const sec = beatClock(score.tempo);
     const written = new Set(score.notes.map((n) => n.part));
     const accompany = !written.has('bass') && !written.has('harmony');
     const topLine = !written.has('lead');

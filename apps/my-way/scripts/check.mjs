@@ -262,7 +262,7 @@ await session(1440, 900, 'desktop', async (page, check) => {
   });
 
   await check('a compressed lead sheet (.mxl) loads, gains an accompaniment and plays', async () => {
-    await page.locator('#midiFile').setInputFiles({ name: 'check-lead-sheet.mxl', mimeType: 'application/vnd.recordare.musicxml', buffer: leadSheet() });
+    await page.locator('#scoreFile').setInputFiles({ name: 'check-lead-sheet.mxl', mimeType: 'application/vnd.recordare.musicxml', buffer: leadSheet() });
     await page.waitForFunction(() => document.getElementById('title')?.textContent === 'Check Lead Sheet');
     assert.equal(await text(page, 'duration'), '0:19');
     assert.equal(await text(page, 'subtitle'), '불러온 악보 · 마디 8개 · 음표 32개 · 코드 기호로 만든 반주');
@@ -278,7 +278,7 @@ await session(1440, 900, 'desktop', async (page, check) => {
   });
 
   await check('a plain piano score (.musicxml) loads during playback and plays as written', async () => {
-    await page.locator('#midiFile').setInputFiles({ name: 'check-piano.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: pianoScore() });
+    await page.locator('#scoreFile').setInputFiles({ name: 'check-piano.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: pianoScore() });
     await page.waitForFunction(() => document.getElementById('title')?.textContent === 'Check Piano');
     assert.equal(await text(page, 'duration'), '0:10');
     assert.equal(await text(page, 'subtitle'), '불러온 악보 · 마디 4개 · 음표 8개');
@@ -291,7 +291,7 @@ await session(1440, 900, 'desktop', async (page, check) => {
   });
 
   await check('a broken file is refused in Korean and the score keeps playing', async () => {
-    await page.locator('#midiFile').setInputFiles({ name: 'broken.mxl', mimeType: 'application/vnd.recordare.musicxml', buffer: Buffer.from('not a score file') });
+    await page.locator('#scoreFile').setInputFiles({ name: 'broken.mxl', mimeType: 'application/vnd.recordare.musicxml', buffer: Buffer.from('not a score file') });
     await page.waitForFunction(() => document.getElementById('status')?.classList.contains('error'));
     assert.equal(await text(page, 'status'), 'broken.mxl을(를) 불러오지 못했습니다. MusicXML 악보(.mxl, .musicxml)가 아닙니다. 지금 곡을 계속 재생합니다.');
     assert.equal(await text(page, 'title'), 'Check Piano');
@@ -300,7 +300,7 @@ await session(1440, 900, 'desktop', async (page, check) => {
 
   if (scorePath) {
     await check(`${basename(scorePath)} loads and plays`, async () => {
-      await page.locator('#midiFile').setInputFiles({ name: basename(scorePath), mimeType: 'application/octet-stream', buffer: readFileSync(scorePath) });
+      await page.locator('#scoreFile').setInputFiles({ name: basename(scorePath), mimeType: 'application/octet-stream', buffer: readFileSync(scorePath) });
       await page.waitForFunction(() => /불러왔습니다|불러오지 못했습니다/.test(document.getElementById('status')?.textContent ?? ''));
       const status = await text(page, 'status');
       const read = status.match(/마디 (\d+)개, 음표 (\d+)개, 길이 (\d+:\d\d)\.$/);
@@ -334,7 +334,7 @@ await session(375, 812, 'mobile', async (page, check) => {
     const m = await page.evaluate(() => ({
       inner: innerWidth,
       scroll: document.documentElement.scrollWidth,
-      boxes: ['play', 'restart', 'seek', 'tempo', 'volume', 'sounds', 'openMidi'].map((id) => {
+      boxes: ['play', 'restart', 'seek', 'tempo', 'volume', 'sounds', 'openScore'].map((id) => {
         const r = document.getElementById(id)?.getBoundingClientRect();
         return { id, left: r?.left ?? -1, right: r?.right ?? 1e9, bottom: r?.bottom ?? 1e9 };
       }),

@@ -27,7 +27,7 @@ async function read(source, name = 'test.musicxml') {
   return plain(await WayScore.read(typeof source === 'string' ? bytes(source) : source, name));
 }
 
-/** Rejects with a ScoreError carrying reason, the field the page branches on. */
+/** Rejects with a ScoreError carrying the given reason. */
 async function refuses(source, reason) {
   const { read: readScore, ScoreError } = await load(['score.js'], 'WayScore');
   await assert.rejects(readScore(typeof source === 'string' ? bytes(source) : source, 'bad.musicxml'), (e) => e instanceof ScoreError && e.reason === reason);
