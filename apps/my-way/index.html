@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Way · 마지막 무대</title>
+<meta name="description" content="프랭크 시나트라의 My Way를 악보의 코드 진행으로 만든 반주로 들으며, 막이 내리는 무대 위로 흐르는 음표를 보는 페이지입니다. MIDI 신스, 8비트, 실제 피아노 소리 중에 고를 수 있고, MusicXML 악보(.mxl, .musicxml)를 불러와 멜로디까지 재생할 수도 있습니다.">
+<link rel="stylesheet" href="styles.css">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.05-4.95M5 4.5V8.5h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 7 5 12l5 5M5.5 12H15a4 4 0 0 1 0 8h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<main class="app" id="app">
+  <div class="stage">
+    <canvas id="sky" role="img" aria-label="막이 내리는 무대 위로 음표가 흐르고, 조명이 멜로디를 따라가는 시각화"></canvas>
+    <header class="hud">
+      <p class="section" id="section"></p>
+      <h1 id="title">My Way</h1>
+      <p class="subtitle" id="subtitle"></p>
+    </header>
+  </div>
+
+  <section class="panel" aria-label="재생 조절">
+    <div class="seek">
+      <span class="time" id="time">0:00</span>
+      <div class="track">
+        <div class="ticks" id="ticks" aria-hidden="true"></div>
+        <input type="range" id="seek" min="0" max="1" step="any" value="0" aria-label="재생 위치">
+      </div>
+      <span class="time" id="duration">0:00</span>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="play" id="play" aria-label="재생" title="재생 (Space)">
+        <svg class="ic" aria-hidden="true"><use id="playIcon" href="#i-play"/></svg>
+        <span class="play-progress" id="playProgress" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="icon-btn" id="restart" aria-label="처음부터 재생" title="처음부터 재생">
+        <svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg>
+      </button>
+      <label class="slider">
+        <span>빠르기</span>
+        <input type="range" id="tempo" min="0.6" max="1.4" step="0.05" value="1">
+        <output id="tempoOut" for="tempo">1.00×</output>
+      </label>
+      <label class="slider">
+        <span>음량</span>
+        <input type="range" id="volume" min="0" max="1" step="0.01" value="0.8">
+      </label>
+      <div class="sounds" id="sounds" role="radiogroup" aria-labelledby="soundsLabel">
+        <span class="sounds-label" id="soundsLabel">소리</span>
+      </div>
+      <div class="files">
+        <button type="button" class="btn" id="openMidi">
+          <svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>악보 불러오기
+        </button>
+        <button type="button" class="btn" id="builtin" hidden>
+          <svg class="ic" aria-hidden="true"><use href="#i-back"/></svg>기본 반주로 돌아가기
+        </button>
+        <input type="file" id="midiFile" accept=".mxl,.musicxml,.xml,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml" hidden>
+      </div>
+    </div>
+
+    <p class="note">기본 소리는 악보의 코드 진행으로 만든 반주입니다. MusicXML 악보(.mxl, .musicxml)를 불러오면 멜로디까지 들을 수 있습니다.</p>
+    <p class="status" id="status" role="status"></p>
+    <p class="credit">피아노 샘플: Salamander Grand Piano (Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" rel="license">CC BY 3.0</a>)</p>
+  </section>
+</main>
+
+<div class="drop" id="drop" hidden>
+  <p>악보 파일을 놓으면 바로 불러옵니다</p>
+</div>
+
+<script src="chart.js"></script>
+<script src="score.js"></script>
+<script src="harmony.js"></script>
+<script src="instruments.js"></script>
+<script src="audio.js"></script>
+<script src="visual.js"></script>
+<script src="app.js"></script>
+</html>
