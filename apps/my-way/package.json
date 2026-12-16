@@ -2,7 +2,7 @@
   "name": "@js-something/my-way",
   "version": "0.0.0",
   "private": true,
-  "description": "My Way player with a final-curtain stage visualizer; reads MusicXML scores; a static page with no build step",
+  "description": "My Way player with a stage visualizer; reads MusicXML scores; a static page with no build step",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.mjs",
